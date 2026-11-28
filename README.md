@@ -2,61 +2,136 @@
 
 **Αλληλεπίδραση Ανθρώπου–Υπολογιστή · Ομάδα 38 · Γ΄ φάση (2026–2027)**
 
-Λειτουργικό Android demo σε Flutter για την οργάνωση φυτών, την καταγραφή ποτίσματος, τις υπενθυμίσεις φροντίδας, τη μέτρηση φωτεινότητας και την προβολή καιρού.
+Λειτουργικό Android demo σε **Flutter** για τον ψηφιακό κήπο, την καταγραφή ποτίσματος, τις υπενθυμίσεις φροντίδας, τη μέτρηση φωτός (Lux, όπου υποστηρίζεται) και τον καιρό.
 
-## Σχεδιάγραμμα υλοποίησης
+> **Πηγές απαιτήσεων:** Εκφώνηση της εργασίας και [τελικό Figma](https://www.figma.com/design/lodsQt0kDukvr3Q2K7CoGu/Planty?node-id=46-2). Τα issues αναλύουν τις ήδη σχεδιασμένες λειτουργίες — δεν προσθέτουμε features από άλλα projects. Προς το παρόν το repository περιέχει το backlog/README, όχι ακόμη τον κώδικα Flutter.
 
-Η σειρά των issues είναι η προτεινόμενη σειρά υλοποίησης. Εργασίες χωρίς κοινές εκκρεμείς εξαρτήσεις μπορούν να γίνονται παράλληλα. Τα προαπαιτούμενα και τα παραδοτέα περιγράφονται στο αντίστοιχο issue.
+## Πρώτος στόχος: λειτουργικό My Garden
 
-**Θεμέλια → Components → Δεδομένα → Οθόνες → Android και λειτουργίες → Έλεγχος και παράδοση**
+Δεν χρειάζεται να ολοκληρωθούν πρώτα όλες οι οθόνες, οι αισθητήρες ή το login. Δημιουργούμε νωρίς έναν πλήρη μικρό κύκλο χρήσης:
 
-### Α. Θεμέλια Flutter
+```text
+Flutter setup (#1–2)
+      |
+      +--> Βασικά widgets (#3–5, #7) --> AppShell / routes (#13)
+      |                                        |
+      +--> SQLite + φυτά (#8–9) --------------+
+                                               |
+                                 My Garden (#14) + Add Plant (#16)
+                                               |
+                          Save --> εμφάνιση στη λίστα --> restart
+```
 
-- [#1 — Αρχικοποίηση Flutter project](https://github.com/dimitris-123/Planty-3/issues/1)
-- [#2 — Design tokens, typography και icons](https://github.com/dimitris-123/Planty-3/issues/2)
+**Πρώτο λειτουργικό αποτέλεσμα:** My Garden → Add Plant → Save → το νέο φυτό εμφανίζεται στην αρχική και παραμένει μετά από επανεκκίνηση.
 
-### Β. Επαναχρησιμοποιήσιμα components
+Τα #14 και #16 μπορούν να υλοποιούνται παράλληλα και να συνδεθούν στο τέλος. Το #13 είναι αρχικά η πλοήγηση **χωρίς login**· το login συνδέεται αργότερα στο #27. Τα streak, ποτίσματα, καιρός και αισθητήρας προστίθενται στα επόμενα βήματα.
 
-- [#3 — Κουμπιά και πεδία εισόδου](https://github.com/dimitris-123/Planty-3/issues/3)
-- [#4 — Κάρτες και λίστες φυτών](https://github.com/dimitris-123/Planty-3/issues/4)
-- [#5 — Components φόρμας και λεπτομερειών](https://github.com/dimitris-123/Planty-3/issues/5)
-- [#6 — Components φωτός και προγράμματος φροντίδας](https://github.com/dimitris-123/Planty-3/issues/6)
-- [#7 — Κοινά σύνθετα widgets και navigation bars](https://github.com/dimitris-123/Planty-3/issues/7)
+## Πλήρης ροή εργασίας
+
+```text
+1. Flutter + Figma theme (#1–2)
+             |
+2. Κοινά widgets (#3–7, #33)         3. SQLite / φυτά (#8–9)
+             \                                /
+              \                              /
+               --> Shell (#13) + Garden (#14) + Add (#16)
+                                  |
+              +-------------------+------------------+
+              |                   |                  |
+          All Plants          Care / Details      Light / Diary
+           (#15)           (#10–11, #17)       (#21–23, #29)
+              |                   |                  |
+              +-------- Επιπλέον σύνδεση -------------+
+                           (#12, #18–20, #24, #27–28, #30, #34–35)
+                                  |
+                           QA (#25, #36)
+                                  |
+                      APK / ZIP / README (#26, #31–32)
+```
+
+Οι αριθμοί είναι **IDs των issues**, όχι απόλυτη χρονική σειρά. Κάθε issue έχει τα δικά του προαπαιτούμενα. Εργασίες χωρίς κοινές εκκρεμείς εξαρτήσεις μπορούν να γίνονται παράλληλα στα 3 μέλη.
+
+## Ομάδες εργασιών
+
+### Α. Βάση Flutter
+
+Εκκίνηση σε Android και κοινό theme.
+
+- [#1 — Αρχικοποίηση Flutter project](https://github.com/dimitris-123/Planty/issues/1)
+- [#2 — Design tokens, typography και icons](https://github.com/dimitris-123/Planty/issues/2)
+
+### Β. Components από το Figma
+
+Μικρά widgets που χρησιμοποιούν οι οθόνες, χωρίς δική τους λογική βάσης.
+
+- [#3 — Κουμπιά και πεδία εισόδου](https://github.com/dimitris-123/Planty/issues/3)
+- [#4 — Κάρτες και λίστες φυτών](https://github.com/dimitris-123/Planty/issues/4)
+- [#5 — Components φόρμας Add Plant](https://github.com/dimitris-123/Planty/issues/5)
+- [#6 — Components φωτός και προγράμματος φροντίδας](https://github.com/dimitris-123/Planty/issues/6)
+- [#7 — Κοινά σύνθετα widgets και navigation bars](https://github.com/dimitris-123/Planty/issues/7)
+- [#33 — Components Plant Details (media, κατάσταση, notes)](https://github.com/dimitris-123/Planty/issues/33)
 
 ### Γ. Δεδομένα και λογική
 
-- [#8 — Μοντέλα και σχήμα SQLite](https://github.com/dimitris-123/Planty-3/issues/8)
-- [#9 — CRUD φυτών και αρχικά δεδομένα](https://github.com/dimitris-123/Planty-3/issues/9)
-- [#10 — Πότισμα και ημερολόγιο φροντίδας](https://github.com/dimitris-123/Planty-3/issues/10)
-- [#11 — Streak και weekly goal](https://github.com/dimitris-123/Planty-3/issues/11)
-- [#12 — Τοπική συνεδρία και ρυθμίσεις](https://github.com/dimitris-123/Planty-3/issues/12)
+SQLite, διαχείριση φυτών, φροντίδα, streak και τοπική demo συνεδρία.
+
+- [#8 — Μοντέλα και σχήμα SQLite](https://github.com/dimitris-123/Planty/issues/8)
+- [#9 — CRUD φυτών και αρχικά δεδομένα](https://github.com/dimitris-123/Planty/issues/9)
+- [#10 — Πότισμα και ημερολόγιο φροντίδας](https://github.com/dimitris-123/Planty/issues/10)
+- [#11 — Streak και weekly goal](https://github.com/dimitris-123/Planty/issues/11)
+- [#12 — Τοπική συνεδρία και ρυθμίσεις](https://github.com/dimitris-123/Planty/issues/12)
 
 ### Δ. Οθόνες και πλοήγηση
 
-- [#13 — Login, κοινό shell και routes](https://github.com/dimitris-123/Planty-3/issues/13)
-- [#14 — My Garden](https://github.com/dimitris-123/Planty-3/issues/14)
-- [#15 — All Plants](https://github.com/dimitris-123/Planty-3/issues/15)
-- [#16 — Add/Edit Plant και validation](https://github.com/dimitris-123/Planty-3/issues/16)
-- [#17 — Plant Details και καταγραφή ποτίσματος](https://github.com/dimitris-123/Planty-3/issues/17)
-- [#18 — Settings και logout](https://github.com/dimitris-123/Planty-3/issues/18)
+Πρώτα το λειτουργικό Garden/Add Plant, έπειτα πλήρεις οθόνες, Login και Add Reminder.
 
-### Ε. Android και λειτουργίες
+- [#13 — Κοινό app shell, tabs και routes](https://github.com/dimitris-123/Planty/issues/13)
+- [#14 — My Garden και πρώτη πραγματική λίστα φυτών](https://github.com/dimitris-123/Planty/issues/14)
+- [#16 — Add Plant: φόρμα, validation και αποθήκευση](https://github.com/dimitris-123/Planty/issues/16)
+- [#15 — All Plants, αναζήτηση και φίλτρα](https://github.com/dimitris-123/Planty/issues/15)
+- [#17 — Plant Details και πραγματικό πότισμα](https://github.com/dimitris-123/Planty/issues/17)
+- [#34 — Edit Plant μέσα από την ίδια φόρμα](https://github.com/dimitris-123/Planty/issues/34)
+- [#35 — Προσθήκη και αποθήκευση σημείωσης φυτού](https://github.com/dimitris-123/Planty/issues/35)
+- [#18 — Settings και logout](https://github.com/dimitris-123/Planty/issues/18)
+- [#27 — Login screen και σύνδεση με την τοπική συνεδρία](https://github.com/dimitris-123/Planty/issues/27)
+- [#29 — Add Reminder: φόρμα και αποθήκευση](https://github.com/dimitris-123/Planty/issues/29)
 
-- [#19 — Φωτογραφίες από κάμερα/συλλογή](https://github.com/dimitris-123/Planty-3/issues/19)
-- [#20 — Απτική και ηχητική ανατροφοδότηση](https://github.com/dimitris-123/Planty-3/issues/20)
-- [#21 — Αισθητήρας φωτός και αποθήκευση μετρήσεων](https://github.com/dimitris-123/Planty-3/issues/21)
-- [#22 — Plant Light screen](https://github.com/dimitris-123/Planty-3/issues/22)
-- [#23 — Καιρός και Smart Watering](https://github.com/dimitris-123/Planty-3/issues/23)
-- [#24 — Τοπικές ειδοποιήσεις φροντίδας](https://github.com/dimitris-123/Planty-3/issues/24)
+### Ε. Android και διασυνδέσεις
+
+Κάμερα, haptic/ήχος, αισθητήρας Lux, ημερολόγιο, καιρός, ειδοποιήσεις.
+
+- [#19 — Φωτογραφίες από κάμερα/συλλογή](https://github.com/dimitris-123/Planty/issues/19)
+- [#20 — Απτική και ηχητική ανατροφοδότηση](https://github.com/dimitris-123/Planty/issues/20)
+- [#21 — Αισθητήρας φωτός και αποθήκευση μετρήσεων](https://github.com/dimitris-123/Planty/issues/21)
+- [#22 — Plant Light screen](https://github.com/dimitris-123/Planty/issues/22)
+- [#23 — Smart Watering: ημερολόγιο και εργασίες](https://github.com/dimitris-123/Planty/issues/23)
+- [#28 — WeatherService και προβολή καιρού](https://github.com/dimitris-123/Planty/issues/28)
+- [#24 — Τοπικές ειδοποιήσεις ποτίσματος](https://github.com/dimitris-123/Planty/issues/24)
+- [#30 — Σύνδεση Settings με daily summary, weather alerts και bell](https://github.com/dimitris-123/Planty/issues/30)
 
 ### ΣΤ. Έλεγχος και παράδοση
 
-- [#25 — End-to-end έλεγχος και διορθώσεις](https://github.com/dimitris-123/Planty-3/issues/25)
-- [#26 — README, release APK και ZIP](https://github.com/dimitris-123/Planty-3/issues/26)
+Λειτουργικοί έλεγχοι, συσκευή Android, APK/ZIP, README και τελική συμμόρφωση.
 
-## Σύνδεσμοι
+- [#25 — End-to-end λειτουργικοί έλεγχοι](https://github.com/dimitris-123/Planty/issues/25)
+- [#36 — Έλεγχος Android συσκευής, permissions και offline](https://github.com/dimitris-123/Planty/issues/36)
+- [#26 — Release APK και καθαρό ZIP](https://github.com/dimitris-123/Planty/issues/26)
+- [#31 — Τελικό README εγκατάστασης και χρήσης](https://github.com/dimitris-123/Planty/issues/31)
+- [#32 — Τελικός έλεγχος εκφώνησης και AI_USE.md](https://github.com/dimitris-123/Planty/issues/32)
+
+## Οργάνωση προόδου
+
+**Todo → In Progress → Done**, χωρίς στήλη Review. Για έλεγχο αλλαγών χρησιμοποιούμε Pull Requests πριν από το merge. Το Projects Board είναι ξεχωριστό από το README και τα Issues.
+
+Κάθε μικρό task περιλαμβάνει στόχο, **τι παραδίδεις**, **προαπαιτούμενα** και **έλεγχο ολοκλήρωσης**. Στόχος είναι να είναι ανεξάρτητο όσο γίνεται, με σαφή σύνδεση στα υπόλοιπα. Οι αναθέσεις στα μέλη αποφασίζονται στην πορεία.
+
+## Σύνδεσμοι Figma
 
 - [Our Assets — Figma](https://www.figma.com/design/lodsQt0kDukvr3Q2K7CoGu/Planty?node-id=45-2)
 - [Final UI — Figma](https://www.figma.com/design/lodsQt0kDukvr3Q2K7CoGu/Planty?node-id=46-2)
 - [Prototype — Figma](https://www.figma.com/design/lodsQt0kDukvr3Q2K7CoGu/Planty?node-id=66-7)
-- [Issues με σειρά υλοποίησης](https://github.com/dimitris-123/Planty-3/issues?q=is%3Aissue+is%3Aopen+sort%3Acreated-asc)
+- [Όλα τα Issues με αριθμητική σειρά](https://github.com/dimitris-123/Planty/issues?q=is%3Aissue+sort%3Acreated-asc)
+
+## Παράδοση
+
+Η τελική Γ΄ φάση περιλαμβάνει λειτουργικό Flutter demo σε Android, πραγματική ενημέρωση/διατήρηση δεδομένων, **release APK, ZIP πηγαίου κώδικα και README**. Το `AI_USE.md` συντάσσεται όπου απαιτείται για χρήση AI· οι αποκλίσεις από Figma καταγράφονται. Αυτές οι ενέργειες είναι χωρισμένες στα [#25](https://github.com/dimitris-123/Planty/issues/25), [#36](https://github.com/dimitris-123/Planty/issues/36), [#26](https://github.com/dimitris-123/Planty/issues/26), [#31](https://github.com/dimitris-123/Planty/issues/31) και [#32](https://github.com/dimitris-123/Planty/issues/32).
