@@ -6,6 +6,8 @@
 
 ## Ροή εργασίας
 
+[**Planty Board — Projects**](https://github.com/dimitris-123/Planty/projects)
+
 [**Όλα τα tasks με σειρά υλοποίησης (01–36)**](https://github.com/dimitris-123/Planty/issues?q=is%3Aissue+is%3Aopen+sort%3Acreated-desc)
 
 ```text
