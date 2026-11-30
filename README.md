@@ -29,7 +29,7 @@
 3. [Κουμπιά και πεδία εισόδου](https://github.com/dimitris-123/Planty/issues/3)
 4. [Κάρτες και λίστες φυτών](https://github.com/dimitris-123/Planty/issues/4)
 5. [Components φόρμας Add Plant](https://github.com/dimitris-123/Planty/issues/5)
-6. [Κοινά σύνθετα widgets και navigation bars](https://github.com/dimitris-123/Planty/issues/6)
+6. [Κοινές μπάρες πλοήγησης](https://github.com/dimitris-123/Planty/issues/6)
 7. [Μοντέλα και σχήμα SQLite](https://github.com/dimitris-123/Planty/issues/7)
 8. [CRUD φυτών και αρχικά δεδομένα](https://github.com/dimitris-123/Planty/issues/8)
 9. [Κοινό app shell, tabs και routes](https://github.com/dimitris-123/Planty/issues/9)
