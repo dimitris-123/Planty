@@ -8,7 +8,7 @@
 
 [**Planty Board — Projects**](https://github.com/users/dimitris-123/projects/2/views/1)
 
-[**Όλα τα tasks με σειρά υλοποίησης (01–36)**](https://github.com/dimitris-123/Planty/issues?q=is%3Aissue+is%3Aopen+sort%3Acreated-asc)
+[**Όλα τα tasks με σειρά υλοποίησης (01–36)**](https://github.com/dimitris-123/Planty/issues?q=is%3Aissue+sort%3Acreated-asc)
 
 ```text
 01–09  Βάση εφαρμογής
