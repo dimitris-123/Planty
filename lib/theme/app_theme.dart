@@ -27,6 +27,11 @@ abstract final class AppTheme {
     primary: Color(0xFF6750A4),
     onPrimary: Color(0xFFFFFFFF),
     onSurface: Color(0xFF1D1B20),
+    onSurfaceVariant: Color(0xFF49454F),
+    surfaceContainer: Color(0xFFF3EDF7),
+    secondaryContainer: Color(0xFFE8DEF8),
+    onSecondaryContainer: Color(0xFF4A4459),
+    outline: Color(0xFF79747E),
     surfaceContainerLow: Color(0xFFF7F2FA),
     outlineVariant: Color(0xFFCAC4D0),
   );
