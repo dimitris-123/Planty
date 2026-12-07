@@ -86,3 +86,25 @@ Todo → In Progress → Done
 ## Παράδοση
 
 Release APK, ZIP πηγαίου κώδικα και README εγκατάστασης/χρήσης. AI_USE.md όπου απαιτείται από την εκφώνηση.
+
+## Περιβάλλον ανάπτυξης
+
+- Λειτουργικό: Windows 10
+- Flutter: 3.50.2 (stable)
+- Dart: 3.14.2
+- Android SDK: 36.0.0
+- Editor: Visual Studio Code
+- Πλατφόρμα εφαρμογής: Android
+
+### Εκτέλεση
+
+Από τον φάκελο του project:
+
+1. flutter pub get
+2. flutter analyze
+3. flutter devices
+4. flutter run
+
+Η δοκιμή σε πραγματική συσκευή Android
+εκκρεμεί μέχρι να υλοποιηθεί η πρώτη
+λειτουργική ροή της εφαρμογής.
