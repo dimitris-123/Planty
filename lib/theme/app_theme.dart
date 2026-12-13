@@ -9,6 +9,21 @@ abstract final class PlantyColors {
   static const figLeaf = Color(0xFF466228);
   static const azeitona = Color(0xFF92A65F);
   static const freshGrown = Color(0xFFDDDEA2);
+  static const cardSurface = Color(0xFFF2F4EB);
+  static const cardOutline = Color(0x5992A65F);
+}
+
+/// Outlined cards on My Garden and All Plants use the same tinted surface.
+abstract final class GardenCardTheme {
+  static const shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+    side: BorderSide(color: PlantyColors.cardOutline),
+  );
+
+  static const text = TextStyle(
+    fontFamily: 'Google Sans Flex',
+    color: PlantyColors.mossGreen,
+  );
 }
 
 abstract final class AppTheme {
