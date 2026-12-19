@@ -1,5 +1,8 @@
 import 'package:sqflite/sqflite.dart';
 
+import 'demo_data.dart';
+import 'plant_repository.dart';
+
 abstract final class AppDatabase {
   static const version = 1;
 
@@ -7,12 +10,16 @@ abstract final class AppDatabase {
   static Future<Database> open({
     String path = 'planty.db',
     DatabaseFactory? factory,
+    bool seedDemoPlants = false,
   }) => (factory ?? databaseFactory).openDatabase(
     path,
     options: OpenDatabaseOptions(
       version: version,
       onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: _create,
+      onCreate: (db, version) async {
+        await _create(db, version);
+        if (seedDemoPlants) await insertDemoPlants(PlantRepository(db));
+      },
     ),
   );
 
