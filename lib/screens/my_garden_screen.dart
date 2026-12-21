@@ -1,0 +1,264 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../data/garden_state.dart';
+import '../models/plant.dart';
+import '../theme/app_theme.dart';
+import '../theme/planty_icon.dart';
+import '../widgets/garden_cards.dart';
+import '../widgets/plant_cards.dart';
+
+class MyGardenScreen extends StatelessWidget {
+  const MyGardenScreen({
+    super.key,
+    required this.garden,
+    required this.onAddPlant,
+  });
+
+  final GardenState garden;
+  final VoidCallback onAddPlant;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: garden,
+    builder: (context, _) {
+      final plants = garden.plants;
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(AppTheme.inset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _GardenSummary(count: plants.length),
+            const SizedBox(height: 37),
+            const SectionHeader(title: 'My Plants'),
+            const SizedBox(height: AppTheme.gap),
+            SizedBox(
+              height: 194,
+              child: plants.isEmpty
+                  ? const _EmptyGarden()
+                  : _PlantCarousel(plants: plants),
+            ),
+            const SizedBox(height: AppTheme.inset),
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: onAddPlant,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: PlantyColors.mossGreen,
+                  side: const BorderSide(color: PlantyColors.cardOutline),
+                  minimumSize: const Size(364 / 3, 40),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppTheme.inset,
+                  ),
+                  textStyle: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontFamily: 'Google Sans Flex'),
+                ),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add More'),
+              ),
+            ),
+            const SizedBox(height: 33),
+            const _WeeklyGoal(),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _GardenSummary extends StatelessWidget {
+  const _GardenSummary({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Expanded(child: _WaterToday()),
+        const SizedBox(width: 17.18),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GardenStatCard(
+                label: 'PLANTS',
+                value: '$count',
+                icon: PlantyIcon.spa.build(),
+              ),
+              const SizedBox(height: 21.22),
+              Semantics(
+                label: 'Day streak unavailable',
+                excludeSemantics: true,
+                child: GardenStatCard(
+                  label: 'DAY STREAK',
+                  value: '—',
+                  icon: PlantyIcon.localFireDepartment.build(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _WaterToday extends StatelessWidget {
+  const _WaterToday();
+
+  @override
+  Widget build(BuildContext context) => Card.outlined(
+    color: PlantyColors.cardSurface,
+    shape: GardenCardTheme.shape,
+    child: Padding(
+      padding: const EdgeInsets.all(13.515),
+      child: Column(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 41.682),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                PlantyIcon.waterDrop.build(
+                  size: 24,
+                  color: PlantyColors.mossGreen,
+                ),
+                const SizedBox(width: 7.554),
+                Flexible(
+                  child: Text(
+                    'WATER TODAY',
+                    style: GardenCardTheme.text.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      height: 25.009 / 14,
+                      letterSpacing: .521,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 7.294),
+          const Divider(
+            height: 1.042,
+            thickness: 1.042,
+            color: PlantyColors.cardOutline,
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                'Not available yet',
+                textAlign: TextAlign.center,
+                style: GardenCardTheme.text.copyWith(
+                  fontSize: 14,
+                  height: 20 / 14,
+                  letterSpacing: .25,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _PlantCarousel extends StatelessWidget {
+  const _PlantCarousel({required this.plants});
+
+  final List<Plant> plants;
+
+  @override
+  Widget build(BuildContext context) => ListView.separated(
+    scrollDirection: Axis.horizontal,
+    itemCount: plants.length,
+    separatorBuilder: (_, _) => const SizedBox(width: AppTheme.gap),
+    itemBuilder: (context, index) {
+      final plant = plants[index];
+      final path = plant.photoPath;
+      return VerticalPlantCard(
+        key: ValueKey(plant.id!),
+        name: plant.name,
+        image: path == null || path.isEmpty ? null : FileImage(File(path)),
+      );
+    },
+  );
+}
+
+class _EmptyGarden extends StatelessWidget {
+  const _EmptyGarden();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PlantyIcon.psychiatry.build(size: 48, color: PlantyColors.figLeaf),
+        const SizedBox(height: AppTheme.gap),
+        Text(
+          'No plants yet',
+          style: GardenCardTheme.text.copyWith(
+            fontSize: 16,
+            height: 24 / 16,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _WeeklyGoal extends StatelessWidget {
+  const _WeeklyGoal();
+
+  @override
+  Widget build(BuildContext context) => Card.outlined(
+    color: PlantyColors.cardSurface,
+    shape: GardenCardTheme.shape,
+    child: Padding(
+      padding: const EdgeInsets.all(AppTheme.inset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppTheme.gap,
+            children: [
+              Text(
+                'Task Progress',
+                style: GardenCardTheme.text.copyWith(
+                  fontSize: 16,
+                  height: 24 / 16,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .15,
+                ),
+              ),
+              Text(
+                'Not available yet',
+                style: GardenCardTheme.text.copyWith(
+                  fontSize: 12,
+                  height: 16 / 12,
+                  letterSpacing: .4,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 8,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              color: Color.alphaBlend(
+                PlantyColors.azeitona.withValues(alpha: .25),
+                Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

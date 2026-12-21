@@ -40,7 +40,7 @@ AppBar _toolbar({
   actions: actions,
 );
 
-Widget _action(String tooltip, Widget icon, VoidCallback callback) =>
+Widget _action(String tooltip, Widget icon, VoidCallback? callback) =>
     SizedBox.square(
       dimension: 48,
       child: IconButton(tooltip: tooltip, icon: icon, onPressed: callback),
@@ -53,14 +53,10 @@ Widget _back(BuildContext context, VoidCallback callback) => _action(
 );
 
 class PlantyAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const PlantyAppBar({
-    super.key,
-    required this.onNotifications,
-    required this.onMenu,
-  });
+  const PlantyAppBar({super.key, this.onNotifications, this.onMenu});
 
-  final VoidCallback onNotifications;
-  final VoidCallback onMenu;
+  final VoidCallback? onNotifications;
+  final VoidCallback? onMenu;
 
   @override
   Size get preferredSize => const Size.fromHeight(_toolbarHeight);

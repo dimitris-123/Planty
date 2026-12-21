@@ -1,0 +1,211 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planty/data/app_database.dart';
+import 'package:planty/data/plant_repository.dart';
+import 'package:planty/main.dart';
+import 'package:planty/models/plant.dart';
+import 'package:planty/screens/app_shell.dart';
+import 'package:planty/screens/my_garden_screen.dart';
+import 'package:planty/widgets/app_navigation.dart';
+import 'package:planty/widgets/garden_cards.dart';
+import 'package:planty/widgets/plant_cards.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+Plant plant(String name, {int? id}) => Plant(
+  id: id,
+  name: name,
+  room: 'Kitchen',
+  species: 'Nephrolepis',
+  wateringIntervalDays: 3,
+  reminderEnabled: true,
+  createdAt: DateTime.utc(2026, 12, 21),
+);
+
+void main() {
+  sqfliteFfiInit();
+  late Directory directory;
+  late Database db;
+
+  Future<Database> open() => AppDatabase.open(
+    factory: databaseFactoryFfiNoIsolate,
+    path: File.fromUri(directory.uri.resolve('planty.db')).path,
+  );
+
+  setUp(() async {
+    directory = await Directory.systemTemp.createTemp('planty_shell_');
+    addTearDown(() => directory.delete(recursive: true));
+    db = await open();
+    addTearDown(() async {
+      if (db.isOpen) await db.close();
+    });
+  });
+
+  Future<void> start(WidgetTester tester, {double width = 412}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 917);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MainApp(openDatabase: () async => db));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Home opens empty and a single shell owns all three tabs', (
+    tester,
+  ) async {
+    await start(tester);
+    final garden = tester
+        .widget<MyGardenScreen>(find.byType(MyGardenScreen))
+        .garden;
+    expect(find.text('No plants yet'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('Not available yet'), findsNWidgets(2));
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('See all'), findsNothing);
+    expect(find.byType(VerticalPlantCard), findsNothing);
+    expect(find.byType(WaterTodayRow), findsNothing);
+    expect(find.byType(GardenStatCard), findsNWidgets(2));
+
+    void expectTab(int index) {
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(find.byType(Navigator), findsOneWidget);
+      final bar = tester.widget<PlantyBottomNavigationBar>(
+        find.byType(PlantyBottomNavigationBar),
+      );
+      expect(bar.selectedIndex, index);
+      expect(Navigator.canPop(tester.element(find.byType(AppShell))), isFalse);
+    }
+
+    expectTab(0);
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expectTab(1);
+    expect(find.textContaining('Plant Lighting'), findsOneWidget);
+    await tester.tap(find.text('Diary'));
+    await tester.pumpAndSettle();
+    expectTab(2);
+    expect(find.textContaining('Smart Watering'), findsOneWidget);
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expectTab(0);
+    expect(
+      tester.widget<MyGardenScreen>(find.byType(MyGardenScreen)).garden,
+      same(garden),
+    );
+  });
+
+  testWidgets('Add More opens one route and both back actions return to Home', (
+    tester,
+  ) async {
+    await start(tester, width: 320);
+    for (final systemBack in [false, true]) {
+      await tester.ensureVisible(find.text('Add More'));
+      await tester.tap(find.text('Add More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a Plant'), findsOneWidget);
+      expect(find.byType(PlantyBottomNavigationBar), findsNothing);
+      if (systemBack) {
+        await tester.binding.handlePopRoute();
+      } else {
+        await tester.tap(find.byTooltip('Back'));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('My Plants'), findsOneWidget);
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(
+        tester
+            .widget<PlantyBottomNavigationBar>(
+              find.byType(PlantyBottomNavigationBar),
+            )
+            .selectedIndex,
+        0,
+      );
+    }
+    expect(await PlantRepository(db).getAll(), isEmpty);
+  });
+
+  testWidgets(
+    'Stored plants survive navigation, live changes and reopening SQLite',
+    (tester) async {
+      final repo = PlantRepository(db);
+      final fernId = await repo.insert(plant('Fern'));
+      final ivyId = await repo.insert(plant('Ivy'));
+      final original = (await repo.getById(ivyId))!.toMap();
+      await start(tester);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('Fern'), findsOneWidget);
+      expect(find.text('Ivy'), findsOneWidget);
+      expect(
+        tester.widget<VerticalPlantCard>(find.byKey(ValueKey(fernId))).onTap,
+        isNull,
+      );
+      final garden = tester
+          .widget<MyGardenScreen>(find.byType(MyGardenScreen))
+          .garden;
+      await garden.insert(plant('Basil'));
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Basil'), findsOneWidget);
+      await garden.update(plant('Boston fern', id: fernId));
+      await tester.pumpAndSettle();
+      expect(find.text('Fern'), findsNothing);
+      expect(find.text('Boston fern'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      await tester.tap(find.text('Add More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Boston fern'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      expect(db.isOpen, isFalse);
+      await tester.runAsync(() async {
+        db = await open();
+        final reopened = PlantRepository(db);
+        expect((await reopened.getById(ivyId))!.toMap(), original);
+        expect((await reopened.getAll()).map((p) => p.name), [
+          'Boston fern',
+          'Ivy',
+          'Basil',
+        ]);
+      });
+    },
+  );
+
+  testWidgets('A database that opens after shell disposal is closed', (
+    tester,
+  ) async {
+    final opening = Completer<Database>();
+    await tester.pumpWidget(MainApp(openDatabase: () => opening.future));
+    await tester.pumpWidget(const SizedBox.shrink());
+    opening.complete(db);
+    await tester.pumpAndSettle();
+    expect(db.isOpen, isFalse);
+  });
+
+  testWidgets('A failed startup offers retry, then loads the garden', (
+    tester,
+  ) async {
+    final first = Completer<Database>();
+    var attempts = 0;
+    await tester.pumpWidget(
+      MainApp(
+        openDatabase: () async {
+          attempts++;
+          if (attempts == 1) return first.future;
+          return db;
+        },
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    first.completeError(StateError('Open failed'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MyGardenScreen), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.text('No plants yet'), findsOneWidget);
+  });
+}

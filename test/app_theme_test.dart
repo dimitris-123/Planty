@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planty/main.dart';
+import 'package:planty/screens/app_shell.dart';
 import 'package:planty/theme/app_theme.dart';
 import 'package:planty/theme/planty_icon.dart';
 
@@ -12,7 +13,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const MainApp());
-    final theme = Theme.of(tester.element(find.text('Hello World!')));
+    final theme = Theme.of(tester.element(find.byType(AppShell)));
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
