@@ -22,10 +22,12 @@ InputDecoration _fieldDecoration(
     enabledBorder: outline.copyWith(
       borderSide: BorderSide(color: theme.colorScheme.outline),
     ),
-    contentPadding: const EdgeInsets.symmetric(
-      horizontal: AppTheme.inset,
-      vertical: AppTheme.inset,
-    ),
+    contentPadding:
+        theme.inputDecorationTheme.contentPadding ??
+        const EdgeInsets.symmetric(
+          horizontal: AppTheme.inset,
+          vertical: AppTheme.inset,
+        ),
   );
 }
 
@@ -86,6 +88,7 @@ class AppDropdown<T> extends StatelessWidget {
     onChanged: onChanged,
     validator: validator,
     isExpanded: true,
+    iconEnabledColor: Theme.of(context).inputDecorationTheme.suffixIconColor,
     style: Theme.of(context).textTheme.bodyLarge,
     decoration: _fieldDecoration(context, label, hint),
   );

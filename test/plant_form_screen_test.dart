@@ -1,0 +1,200 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:planty/data/app_database.dart';
+import 'package:planty/data/plant_repository.dart';
+import 'package:planty/main.dart';
+import 'package:planty/models/plant.dart';
+import 'package:planty/screens/plant_form_screen.dart';
+import 'package:planty/widgets/app_fields.dart';
+import 'package:planty/widgets/plant_form_widgets.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+  late Directory directory;
+  late Database db;
+
+  Future<Database> open() => AppDatabase.open(
+    factory: databaseFactoryFfiNoIsolate,
+    path: File.fromUri(directory.uri.resolve('planty.db')).path,
+  );
+
+  setUp(() async {
+    directory = await Directory.systemTemp.createTemp('planty_form_');
+    addTearDown(() => directory.delete(recursive: true));
+    db = await open();
+    addTearDown(() async {
+      if (db.isOpen) await db.close();
+    });
+  });
+
+  Future<void> start(
+    WidgetTester tester, {
+    Size size = const Size(412, 917),
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(MainApp(openDatabase: () async => db));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> choose(WidgetTester tester, String label, String option) async {
+    await tap(tester, find.widgetWithText(InputDecorator, label));
+    await tap(tester, find.text(option).last);
+  }
+
+  Future<void> fill(WidgetTester tester) async {
+    await tap(tester, find.text('Add More'));
+    await tester.enterText(find.byType(TextFormField), '  Luna  ');
+    await choose(tester, 'Room', 'Bedroom');
+    await choose(tester, 'Species', 'Monstera deliciosa');
+    await tap(tester, find.byType(Switch));
+    await choose(tester, 'Watering frequency', 'Every 7 days');
+  }
+
+  final save = find.text('Save Plant');
+
+  testWidgets('Rapid saves insert once, refresh Home and survive a restart', (
+    tester,
+  ) async {
+    await start(tester);
+    await fill(tester);
+    final before = DateTime.now().toUtc();
+    // Hold the writer so both taps land while the same save is pending.
+    await db.transaction((_) async {
+      await tester.tap(save);
+      await tester.tap(save);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(PlantFormScreen), findsOneWidget);
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(PlantFormScreen), findsNothing);
+    expect(find.text('Luna'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    final plant = (await PlantRepository(db).getAll()).single;
+    expect(plant.id, isPositive);
+    expect(plant.name, 'Luna');
+    expect(plant.room, 'Bedroom');
+    expect(plant.species, 'Monstera deliciosa');
+    expect(plant.wateringIntervalDays, 7);
+    expect(plant.reminderEnabled, isFalse);
+    expect(plant.createdAt.isUtc, isTrue);
+    expect(plant.createdAt.isBefore(before), isFalse);
+    expect(plant.createdAt.isAfter(DateTime.now().toUtc()), isFalse);
+    expect(plant.photoPath, isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(db.isOpen, isFalse);
+    await tester.runAsync(() async {
+      db = await open();
+    });
+    await start(tester);
+    expect(find.text('Luna'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect((await PlantRepository(db).getAll()).single.toMap(), plant.toMap());
+  });
+
+  testWidgets('A new plant appears first in a garden wider than the screen', (
+    tester,
+  ) async {
+    final repo = PlantRepository(db);
+    for (var i = 1; i <= 5; i++) {
+      await repo.insert(
+        Plant(
+          name: 'Fern $i',
+          room: 'Living Room',
+          species: 'Nephrolepis exaltata',
+          wateringIntervalDays: 3,
+          reminderEnabled: true,
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+    }
+    await start(tester);
+    await tester.drag(find.byType(ListView), const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    await fill(tester);
+    await tap(tester, save);
+    expect(find.text('6'), findsOneWidget);
+    expect(find.text('Luna').hitTestable(), findsOneWidget);
+    expect(await repo.getAll(), hasLength(6));
+  });
+
+  testWidgets('Invalid input shows field errors without inserting a plant', (
+    tester,
+  ) async {
+    await start(tester);
+    await tap(tester, find.text('Add More'));
+    expect(
+      tester
+          .widget<UploadPhotoContainer>(find.byType(UploadPhotoContainer))
+          .onPickPhoto,
+      isNull,
+    );
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    final frequency = tester.widget<AppDropdown<int>>(
+      find.byType(AppDropdown<int>),
+    );
+    expect(frequency.value, 3);
+    for (final invalid in [null, 0, -1]) {
+      expect(frequency.validator!(invalid), isNotNull);
+    }
+    await tester.enterText(find.byType(TextFormField), '   ');
+    await tap(tester, save);
+    expect(find.text('Enter a plant name.'), findsOneWidget);
+    expect(find.text('Select a room.'), findsOneWidget);
+    expect(find.text('Select a plant species.'), findsOneWidget);
+    expect(await PlantRepository(db).getAll(), isEmpty);
+  });
+
+  testWidgets('Both back actions discard a completed form without saving', (
+    tester,
+  ) async {
+    await start(tester);
+    await fill(tester);
+    await tap(tester, find.byTooltip('Back'));
+    expect(find.text('No plants yet'), findsOneWidget);
+    await fill(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('No plants yet'), findsOneWidget);
+    expect(await PlantRepository(db).getAll(), isEmpty);
+  });
+
+  testWidgets('SQLite write failure keeps all inputs for retry at 320 dp', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(320, 568));
+    await fill(tester);
+    await db.execute('PRAGMA query_only = ON');
+    await tap(tester, save);
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    expect(await PlantRepository(db).getAll(), isEmpty);
+    expect(find.text('  Luna  '), findsOneWidget);
+    expect(find.text('Bedroom'), findsOneWidget);
+    expect(find.text('Monstera deliciosa'), findsOneWidget);
+    expect(find.text('Every 7 days'), findsOneWidget);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await db.execute('PRAGMA query_only = OFF');
+    await tap(tester, save);
+    expect(find.text('Luna'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect((await PlantRepository(db).getAll()).single.wateringIntervalDays, 7);
+    expect(tester.takeException(), isNull);
+  });
+}

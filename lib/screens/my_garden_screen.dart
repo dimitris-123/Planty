@@ -172,11 +172,13 @@ class _PlantCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.separated(
+    // Show the newest plant even if the previous list was scrolled.
+    key: ValueKey('plants-${plants.last.id}'),
     scrollDirection: Axis.horizontal,
     itemCount: plants.length,
     separatorBuilder: (_, _) => const SizedBox(width: AppTheme.gap),
     itemBuilder: (context, index) {
-      final plant = plants[index];
+      final plant = plants[plants.length - 1 - index];
       final path = plant.photoPath;
       return VerticalPlantCard(
         key: ValueKey(plant.id!),

@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_navigation.dart';
 import 'my_garden_screen.dart';
+import 'plant_form_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.openDatabase});
@@ -54,14 +55,7 @@ class _AppShellState extends State<AppShell> {
   void _openAddPlant() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          backgroundColor: Colors.white,
-          appBar: SubpageTopBar(
-            title: 'Add a Plant',
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          body: const _Placeholder('Plant form'),
-        ),
+        builder: (_) => PlantFormScreen(garden: _garden!),
       ),
     );
   }

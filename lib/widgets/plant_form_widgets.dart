@@ -13,12 +13,12 @@ class UploadPhotoContainer extends StatelessWidget {
     super.key,
     this.image,
     this.label = 'Upload Plant Photo',
-    required this.onPickPhoto,
+    this.onPickPhoto,
   });
 
   final ImageProvider? image;
   final String label;
-  final VoidCallback onPickPhoto;
+  final VoidCallback? onPickPhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +38,7 @@ class UploadPhotoContainer extends StatelessWidget {
     );
     return Semantics(
       button: true,
+      enabled: onPickPhoto != null,
       label: label,
       onTap: onPickPhoto,
       excludeSemantics: true,
