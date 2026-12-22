@@ -85,11 +85,13 @@ class SubpageTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     required this.onBack,
     this.onSort,
+    this.sortTooltip = 'Sort',
   });
 
   final String title;
   final VoidCallback onBack;
   final VoidCallback? onSort;
+  final String sortTooltip;
 
   @override
   Size get preferredSize => const Size.fromHeight(_toolbarHeight);
@@ -100,7 +102,7 @@ class SubpageTopBar extends StatelessWidget implements PreferredSizeWidget {
     leading: _back(context, onBack),
     actions: [
       if (onSort case final sort?)
-        _action('Sort', const Icon(Icons.swap_vert), sort),
+        _action(sortTooltip, const Icon(Icons.swap_vert), sort),
     ],
   );
 }
@@ -134,9 +136,11 @@ class PlantyBottomNavigationBar extends StatelessWidget {
     super.key,
     required this.selectedIndex,
     required this.onDestinationSelected,
-  }) : assert(selectedIndex >= 0 && selectedIndex < 3);
+  }) : assert(
+         selectedIndex == null || (selectedIndex >= 0 && selectedIndex < 3),
+       );
 
-  final int selectedIndex;
+  final int? selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
   static const _destinations = [

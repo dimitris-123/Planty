@@ -8,6 +8,7 @@ import '../data/plant_repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_navigation.dart';
+import 'all_plants_screen.dart';
 import 'my_garden_screen.dart';
 import 'plant_form_screen.dart';
 
@@ -60,6 +61,16 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  Future<void> _openAllPlants() async {
+    final garden = _garden!;
+    final destination = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => AllPlantsScreen(garden: garden)),
+    );
+    if (mounted && destination != null) {
+      setState(() => _selectedIndex = destination);
+    }
+  }
+
   Widget _buildHome(BuildContext context, AsyncSnapshot<void> snapshot) {
     if (snapshot.connectionState != ConnectionState.done) {
       return const Center(
@@ -97,7 +108,11 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
-    return MyGardenScreen(garden: _garden!, onAddPlant: _openAddPlant);
+    return MyGardenScreen(
+      garden: _garden!,
+      onAddPlant: _openAddPlant,
+      onSeeAll: _openAllPlants,
+    );
   }
 
   @override

@@ -14,10 +14,12 @@ class MyGardenScreen extends StatelessWidget {
     super.key,
     required this.garden,
     required this.onAddPlant,
+    required this.onSeeAll,
   });
 
   final GardenState garden;
   final VoidCallback onAddPlant;
+  final VoidCallback onSeeAll;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -31,7 +33,7 @@ class MyGardenScreen extends StatelessWidget {
           children: [
             _GardenSummary(count: plants.length),
             const SizedBox(height: 37),
-            const SectionHeader(title: 'My Plants'),
+            SectionHeader(title: 'My Plants', onSeeAll: onSeeAll),
             const SizedBox(height: AppTheme.gap),
             SizedBox(
               height: 194,

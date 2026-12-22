@@ -14,10 +14,10 @@ import 'package:planty/widgets/garden_cards.dart';
 import 'package:planty/widgets/plant_cards.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-Plant plant(String name, {int? id}) => Plant(
+Plant plant(String name, {int? id, String room = 'Kitchen'}) => Plant(
   id: id,
   name: name,
-  room: 'Kitchen',
+  room: room,
   species: 'Nephrolepis',
   wateringIntervalDays: 3,
   reminderEnabled: true,
@@ -63,7 +63,13 @@ void main() {
     expect(find.text('0'), findsOneWidget);
     expect(find.text('Not available yet'), findsNWidgets(2));
     expect(find.text('—'), findsOneWidget);
-    expect(find.text('See all'), findsNothing);
+    await tester.tap(find.text('See all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Search plants...'), findsOneWidget);
+    expect(find.text('No plants yet'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('See all'), findsOneWidget);
     expect(find.byType(VerticalPlantCard), findsNothing);
     expect(find.byType(WaterTodayRow), findsNothing);
     expect(find.byType(GardenStatCard), findsNWidgets(2));
@@ -95,6 +101,48 @@ void main() {
       same(garden),
     );
   });
+
+  testWidgets(
+    'My Plants combines the name search, room filters and name order',
+    (tester) async {
+      final repo = PlantRepository(db);
+      await repo.insert(plant('Silver fern', room: 'Living Room'));
+      await repo.insert(plant('Boston fern', room: 'Bedroom'));
+      await repo.insert(plant('Basil', room: 'Living Room'));
+      await repo.insert(plant('Kitchen fern'));
+      await start(tester);
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+
+      List<String> names() => tester
+          .widgetList<GridPlantCard>(find.byType(GridPlantCard))
+          .map((card) => card.name)
+          .toList();
+      await tester.enterText(find.byType(EditableText), 'FeRn');
+      await tester.pumpAndSettle();
+      expect(names(), ['Boston fern', 'Kitchen fern', 'Silver fern']);
+      await tester.tap(find.text('Living Room'));
+      await tester.pumpAndSettle();
+      expect(names(), ['Silver fern']);
+      await tester.tap(find.text('Bedroom'));
+      await tester.pumpAndSettle();
+      expect(names(), ['Boston fern', 'Silver fern']);
+      await tester.tap(find.byTooltip('Sort by name Z to A'));
+      await tester.pumpAndSettle();
+      expect(names(), ['Silver fern', 'Boston fern']);
+      await tester.tap(find.text('All'));
+      await tester.pumpAndSettle();
+      expect(names(), ['Silver fern', 'Kitchen fern', 'Boston fern']);
+      await tester.enterText(find.byType(EditableText), 'cactus');
+      await tester.pumpAndSettle();
+      expect(names(), isEmpty);
+      expect(find.text('No matching plants'), findsOneWidget);
+      await tester.tap(find.text('Diary'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Smart Watering'), findsOneWidget);
+      expect(Navigator.canPop(tester.element(find.byType(AppShell))), isFalse);
+    },
+  );
 
   testWidgets('Add More opens one route and both back actions return to Home', (
     tester,

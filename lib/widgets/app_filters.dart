@@ -77,7 +77,11 @@ class AppFilterChip extends StatelessWidget {
           ? BorderSide.none
           : BorderSide(color: colors.outlineVariant),
       labelStyle: theme.textTheme.labelLarge?.copyWith(
-        color: selected ? colors.onSecondaryContainer : colors.onSurfaceVariant,
+        color: onSelected == null
+            ? theme.disabledColor
+            : selected
+            ? colors.onSecondaryContainer
+            : colors.onSurfaceVariant,
       ),
     );
   }
