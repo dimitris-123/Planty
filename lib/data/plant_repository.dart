@@ -2,11 +2,15 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/model_values.dart';
 import '../models/plant.dart';
+import 'care_repository.dart';
 
 class PlantRepository {
   PlantRepository(this._db);
 
   final DatabaseExecutor _db;
+
+  /// Shares this repository's connection, including its current transaction.
+  CareRepository get care => CareRepository(_db);
 
   Future<List<Plant>> getAll() async {
     final rows = await _db.query('plants', orderBy: 'id ASC');
