@@ -9,6 +9,7 @@ import 'package:planty/main.dart';
 import 'package:planty/models/plant.dart';
 import 'package:planty/screens/app_shell.dart';
 import 'package:planty/screens/my_garden_screen.dart';
+import 'package:planty/screens/plant_details_screen.dart';
 import 'package:planty/widgets/app_navigation.dart';
 import 'package:planty/widgets/garden_cards.dart';
 import 'package:planty/widgets/plant_cards.dart';
@@ -21,7 +22,7 @@ Plant plant(String name, {int? id, String room = 'Kitchen'}) => Plant(
   species: 'Nephrolepis',
   wateringIntervalDays: 3,
   reminderEnabled: true,
-  createdAt: DateTime.utc(2026, 12, 21),
+  createdAt: DateTime.utc(2020, 12, 21),
 );
 
 void main() {
@@ -61,7 +62,8 @@ void main() {
         .garden;
     expect(find.text('No plants yet'), findsOneWidget);
     expect(find.text('0'), findsOneWidget);
-    expect(find.text('Not available yet'), findsNWidgets(2));
+    expect(find.text('Not available yet'), findsOneWidget);
+    expect(find.text('0 plants need water'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
     await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();
@@ -185,10 +187,6 @@ void main() {
       expect(find.text('2'), findsOneWidget);
       expect(find.text('Fern'), findsOneWidget);
       expect(find.text('Ivy'), findsOneWidget);
-      expect(
-        tester.widget<VerticalPlantCard>(find.byKey(ValueKey(fernId))).onTap,
-        isNull,
-      );
       final garden = tester
           .widget<MyGardenScreen>(find.byType(MyGardenScreen))
           .garden;
@@ -219,6 +217,107 @@ void main() {
           'Basil',
         ]);
       });
+    },
+  );
+
+  testWidgets(
+    'Both card routes open the correct plant and persist a single watering',
+    (tester) async {
+      final repo = PlantRepository(db);
+      final fern = await repo.insert(plant('Fern', room: 'Bedroom'));
+      final ivy = await repo.insert(plant('Ivy'));
+      await start(tester, width: 320);
+      await tester.tap(find.byKey(ValueKey(ivy)));
+      await tester.pumpAndSettle();
+      expect(find.text('Kitchen • Nephrolepis'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('See all'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), 'Fer');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Needs Water'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(fern)));
+      await tester.pumpAndSettle();
+      expect(find.text('Bedroom • Nephrolepis'), findsOneWidget);
+      expect(find.textContaining('Never watered'), findsOneWidget);
+      final water = find.text('I just watered');
+      await tester.ensureVisible(water);
+      await tester.tap(water);
+      await tester.tap(water);
+      await tester.pumpAndSettle();
+      expect(find.text('Watered'), findsOneWidget);
+      final task = (await repo.care.list()).single;
+      expect(task.plantId, fern);
+      expect(task.completedAt, isNotNull);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('No matching plants'), findsOneWidget);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Fer',
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 plant needs water'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        db = await open();
+      });
+      await start(tester);
+      await tester.tap(find.byKey(ValueKey(fern)));
+      await tester.pumpAndSettle();
+      expect(find.text('Watered'), findsOneWidget);
+      final format = MaterialLocalizations.of(
+        tester.element(find.byType(PlantDetailsScreen)),
+      ).formatShortDate;
+      final last = task.completedAt!.toLocal();
+      final next = DateTime(last.year, last.month, last.day + 3);
+      expect(
+        find.text(
+          'Last watering: ${format(last)}\nNext watering: ${format(next)}',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Failed watering remains retryable and unknown IDs have no action',
+    (tester) async {
+      final repo = PlantRepository(db);
+      final id = await repo.insert(plant('Fern'));
+      await start(tester);
+      final garden = tester
+          .widget<MyGardenScreen>(find.byType(MyGardenScreen))
+          .garden;
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) => PlantDetailsScreen(garden: garden, plantId: id + 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Plant not found.'), findsOneWidget);
+      expect(find.text('I just watered'), findsNothing);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await db.execute(
+        "CREATE TRIGGER reject_water BEFORE INSERT ON care_tasks BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+      );
+      await tester.tap(find.byKey(ValueKey(id)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('I just watered'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not save watering'), findsOneWidget);
+      expect(find.text('I just watered'), findsOneWidget);
+      expect(await repo.care.list(), isEmpty);
+      await db.execute('DROP TRIGGER reject_water');
+      await tester.tap(find.text('I just watered'));
+      await tester.pumpAndSettle();
+      expect(find.text('Watered'), findsOneWidget);
     },
   );
 

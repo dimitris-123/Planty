@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/app_filters.dart';
 import '../widgets/app_navigation.dart';
 import '../widgets/plant_cards.dart';
+import 'plant_details_screen.dart';
 
 class AllPlantsScreen extends StatefulWidget {
   const AllPlantsScreen({super.key, required this.garden});
@@ -22,10 +23,21 @@ class _AllPlantsScreenState extends State<AllPlantsScreen> {
   String _query = '';
   final _rooms = <String>{};
   bool _ascending = true;
+  bool _needsWater = false;
+
+  Future<void> _openPlant(int id) async {
+    final destination = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => PlantDetailsScreen(garden: widget.garden, plantId: id),
+      ),
+    );
+    if (mounted && destination != null) Navigator.pop(context, destination);
+  }
 
   List<Plant> _visiblePlants() {
     final plants = widget.garden.plants.where((plant) {
       return plant.name.toLowerCase().contains(_query) &&
+          (!_needsWater || widget.garden.needsWater(plant)) &&
           (_rooms.isEmpty || _rooms.contains(plant.room.trim().toLowerCase()));
     }).toList();
     plants.sort((a, b) {
@@ -70,8 +82,11 @@ class _AllPlantsScreenState extends State<AllPlantsScreen> {
             children: [
               AppFilterChip(
                 label: 'All',
-                selected: _rooms.isEmpty,
-                onSelected: (_) => setState(_rooms.clear),
+                selected: _rooms.isEmpty && !_needsWater,
+                onSelected: (_) => setState(() {
+                  _rooms.clear();
+                  _needsWater = false;
+                }),
               ),
               for (final room in const ['Living Room', 'Bedroom'])
                 AppFilterChip(
@@ -85,13 +100,10 @@ class _AllPlantsScreenState extends State<AllPlantsScreen> {
                     }
                   }),
                 ),
-              const Tooltip(
-                message: 'Watering status is not available yet',
-                child: AppFilterChip(
-                  label: 'Needs Water',
-                  selected: false,
-                  onSelected: null,
-                ),
+              AppFilterChip(
+                label: 'Needs Water',
+                selected: _needsWater,
+                onSelected: (value) => setState(() => _needsWater = value),
               ),
             ],
           ),
@@ -157,17 +169,17 @@ class _AllPlantsScreenState extends State<AllPlantsScreen> {
                     itemBuilder: (context, index) {
                       final plant = plants[index];
                       final path = plant.photoPath;
-                      final days = plant.wateringIntervalDays;
                       return GridPlantCard(
-                        key: ValueKey(plant.id),
+                        key: ValueKey(plant.id!),
+                        onTap: () => _openPlant(plant.id!),
                         name: plant.name,
                         roomOrSpecies: [
                           plant.room,
                           plant.species,
                         ].where((text) => text.isNotEmpty).join(' / '),
-                        wateringStatus: days == 1
-                            ? 'Every day'
-                            : 'Every $days days',
+                        wateringStatus: widget.garden.needsWater(plant)
+                            ? 'Needs water'
+                            : 'Next: ${MaterialLocalizations.of(context).formatShortDate(widget.garden.wateringFor(plant).nextWatering.toLocal())}',
                         image: path == null || path.isEmpty
                             ? null
                             : FileImage(File(path)),

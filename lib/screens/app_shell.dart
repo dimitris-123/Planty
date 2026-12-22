@@ -10,6 +10,7 @@ import '../widgets/app_buttons.dart';
 import '../widgets/app_navigation.dart';
 import 'all_plants_screen.dart';
 import 'my_garden_screen.dart';
+import 'plant_details_screen.dart';
 import 'plant_form_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -61,11 +62,9 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Future<void> _openAllPlants() async {
-    final garden = _garden!;
-    final destination = await Navigator.of(context).push<int>(
-      MaterialPageRoute(builder: (_) => AllPlantsScreen(garden: garden)),
-    );
+  Future<void> _openGardenPage(Widget page) async {
+    final destination = await Navigator.of(context)
+        .push<int>(MaterialPageRoute(builder: (_) => page));
     if (mounted && destination != null) {
       setState(() => _selectedIndex = destination);
     }
@@ -111,7 +110,9 @@ class _AppShellState extends State<AppShell> {
     return MyGardenScreen(
       garden: _garden!,
       onAddPlant: _openAddPlant,
-      onSeeAll: _openAllPlants,
+      onSeeAll: () => _openGardenPage(AllPlantsScreen(garden: _garden!)),
+      onOpenPlant: (id) =>
+          _openGardenPage(PlantDetailsScreen(garden: _garden!, plantId: id)),
     );
   }
 

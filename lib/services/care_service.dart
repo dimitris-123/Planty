@@ -6,10 +6,12 @@ class WateringSchedule {
   const WateringSchedule({
     required this.lastWatering,
     required this.nextWatering,
+    this.wateredToday = false,
   });
 
   final DateTime? lastWatering;
   final DateTime nextWatering;
+  final bool wateredToday;
 
   bool needsWater(DateTime now) => !_day(nextWatering).isAfter(_day(now));
 }
@@ -56,7 +58,11 @@ class CareService {
       local.millisecond,
       local.microsecond,
     );
-    return WateringSchedule(lastWatering: last, nextWatering: next.toUtc());
+    return WateringSchedule(
+      lastWatering: last,
+      nextWatering: next.toUtc(),
+      wateredToday: _day(last) == _day(_clock()),
+    );
   }
 
   /// Only the automatic occurrence has no stored task ID. A watering reminder

@@ -15,11 +15,13 @@ class MyGardenScreen extends StatelessWidget {
     required this.garden,
     required this.onAddPlant,
     required this.onSeeAll,
+    required this.onOpenPlant,
   });
 
   final GardenState garden;
   final VoidCallback onAddPlant;
   final VoidCallback onSeeAll;
+  final ValueChanged<int> onOpenPlant;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -31,7 +33,10 @@ class MyGardenScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _GardenSummary(count: plants.length),
+            _GardenSummary(
+              count: plants.length,
+              dueCount: plants.where(garden.needsWater).length,
+            ),
             const SizedBox(height: 37),
             SectionHeader(title: 'My Plants', onSeeAll: onSeeAll),
             const SizedBox(height: AppTheme.gap),
@@ -39,7 +44,7 @@ class MyGardenScreen extends StatelessWidget {
               height: 194,
               child: plants.isEmpty
                   ? const _EmptyGarden()
-                  : _PlantCarousel(plants: plants),
+                  : _PlantCarousel(plants: plants, onOpenPlant: onOpenPlant),
             ),
             const SizedBox(height: AppTheme.inset),
             Center(
@@ -69,16 +74,17 @@ class MyGardenScreen extends StatelessWidget {
 }
 
 class _GardenSummary extends StatelessWidget {
-  const _GardenSummary({required this.count});
+  const _GardenSummary({required this.count, required this.dueCount});
 
   final int count;
+  final int dueCount;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Expanded(child: _WaterToday()),
+        Expanded(child: _WaterToday(count: dueCount)),
         const SizedBox(width: 17.18),
         Expanded(
           child: Column(
@@ -108,7 +114,8 @@ class _GardenSummary extends StatelessWidget {
 }
 
 class _WaterToday extends StatelessWidget {
-  const _WaterToday();
+  const _WaterToday({required this.count});
+  final int count;
 
   @override
   Widget build(BuildContext context) => Card.outlined(
@@ -151,7 +158,7 @@ class _WaterToday extends StatelessWidget {
           Expanded(
             child: Center(
               child: Text(
-                'Not available yet',
+                count == 1 ? '1 plant needs water' : '$count plants need water',
                 textAlign: TextAlign.center,
                 style: GardenCardTheme.text.copyWith(
                   fontSize: 14,
@@ -168,9 +175,10 @@ class _WaterToday extends StatelessWidget {
 }
 
 class _PlantCarousel extends StatelessWidget {
-  const _PlantCarousel({required this.plants});
+  const _PlantCarousel({required this.plants, required this.onOpenPlant});
 
   final List<Plant> plants;
+  final ValueChanged<int> onOpenPlant;
 
   @override
   Widget build(BuildContext context) => ListView.separated(
@@ -184,6 +192,7 @@ class _PlantCarousel extends StatelessWidget {
       final path = plant.photoPath;
       return VerticalPlantCard(
         key: ValueKey(plant.id!),
+        onTap: () => onOpenPlant(plant.id!),
         name: plant.name,
         image: path == null || path.isEmpty ? null : FileImage(File(path)),
       );
