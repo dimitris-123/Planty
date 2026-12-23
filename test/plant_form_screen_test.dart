@@ -6,6 +6,7 @@ import 'package:planty/data/app_database.dart';
 import 'package:planty/data/plant_repository.dart';
 import 'package:planty/main.dart';
 import 'package:planty/models/plant.dart';
+import 'package:planty/models/care_task.dart';
 import 'package:planty/screens/plant_form_screen.dart';
 import 'package:planty/widgets/app_fields.dart';
 import 'package:planty/widgets/plant_form_widgets.dart';
@@ -64,6 +65,86 @@ void main() {
   }
 
   final save = find.text('Save Plant');
+
+  testWidgets(
+    'Edit keeps the plant identity and watering history across cancellation and restart',
+    (tester) async {
+      final repo = PlantRepository(db);
+      final plant = Plant(
+        name: 'Fern',
+        room: 'Study',
+        species: 'Pteris',
+        wateringIntervalDays: 9,
+        reminderEnabled: false,
+        note: 'East window',
+        createdAt: DateTime.utc(2025),
+      );
+      final id = await repo.insert(plant);
+      final last = DateTime(2026, 12, 1, 10);
+      await repo.care.save(
+        CareTask(
+          plantId: id,
+          type: CareTaskType.watering,
+          scheduledAt: last,
+          completedAt: last,
+        ),
+      );
+      await start(tester);
+      await tap(tester, find.text('See all'));
+      await tap(tester, find.byKey(ValueKey(id)));
+      for (final systemBack in [false, true]) {
+        await tap(tester, find.byTooltip('Edit plant'));
+        expect(find.text('Study'), findsOneWidget);
+        expect(find.text('Pteris'), findsOneWidget);
+        expect(find.text('Every 9 days'), findsOneWidget);
+        expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+        await tester.enterText(find.byType(TextFormField), 'Discard me');
+        if (systemBack) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        } else {
+          await tap(tester, find.text('Cancel'));
+        }
+        expect(find.text('Fern'), findsOneWidget);
+        expect((await repo.getAll()).single.toMap(), {
+          ...plant.toMap(),
+          'id': id,
+        });
+      }
+      await tap(tester, find.byTooltip('Edit plant'));
+      await tester.enterText(find.byType(TextFormField), 'Silver fern');
+      await choose(tester, 'Watering frequency', 'Every 5 days');
+      await tap(tester, save);
+      expect(find.text('Silver fern'), findsOneWidget);
+      final date = MaterialLocalizations.of(
+        tester.element(find.text('Silver fern')),
+      ).formatShortDate;
+      expect(
+        find.textContaining('Next watering: ${date(DateTime(2026, 12, 6))}'),
+        findsOneWidget,
+      );
+      await tap(tester, find.byTooltip('Back'));
+      expect(find.text('Silver fern'), findsOneWidget);
+      await tap(tester, find.byTooltip('Back'));
+      expect(find.text('Silver fern'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        db = await open();
+      });
+      final reopened = PlantRepository(db);
+      expect((await reopened.getAll()).single.toMap(), {
+        ...plant.toMap(),
+        'id': id,
+        'name': 'Silver fern',
+        'watering_interval_days': 5,
+      });
+      expect(
+        (await reopened.care.list(plantId: id)).single.completedAt,
+        last.toUtc(),
+      );
+    },
+  );
 
   testWidgets('Rapid saves insert once, refresh Home and survive a restart', (
     tester,

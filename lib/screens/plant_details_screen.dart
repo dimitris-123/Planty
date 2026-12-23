@@ -7,6 +7,7 @@ import '../models/plant.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_navigation.dart';
 import '../widgets/plant_detail_widgets.dart';
+import 'plant_form_screen.dart';
 
 class PlantDetailsScreen extends StatefulWidget {
   const PlantDetailsScreen({
@@ -65,6 +66,14 @@ class _PlantDetailsScreenState extends State<PlantDetailsScreen> {
           name: plant.name,
           room: plant.room,
           species: plant.species,
+          onEdit: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PlantFormScreen(
+                garden: widget.garden,
+                plantId: widget.plantId,
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         WateringStatusBanner(

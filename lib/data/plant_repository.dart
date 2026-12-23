@@ -32,12 +32,21 @@ class PlantRepository {
     return _db.insert('plants', plant.toMap());
   }
 
-  Future<void> update(Plant plant) async {
-    final id = plant.id;
+  Future<void> update(Plant plant) =>
+      _updateFields(plant.id, plant.toMap()..remove('id'));
+
+  Future<void> updateDetails(Plant plant) => _updateFields(plant.id, {
+    'name': plant.name,
+    'room': plant.room,
+    'species': plant.species,
+    'watering_interval_days': plant.wateringIntervalDays,
+    'reminder_enabled': plant.reminderEnabled ? 1 : 0,
+  });
+
+  Future<void> _updateFields(int? id, Map<String, Object?> values) async {
     if (id == null) {
       throw ArgumentError('Updating a plant requires its ID');
     }
-    final values = plant.toMap()..remove('id');
     final count = await _db.update(
       'plants',
       values,

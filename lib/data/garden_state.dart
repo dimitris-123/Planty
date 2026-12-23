@@ -30,6 +30,9 @@ class GardenState extends ChangeNotifier {
 
   Future<void> update(Plant plant) => _write((repo) => repo.update(plant));
 
+  Future<void> updateDetails(Plant plant) =>
+      _write((repo) => repo.updateDetails(plant));
+
   Future<int> saveReminder(CareTask task) =>
       _write((repo) => _care.saveReminder(repo, task));
 

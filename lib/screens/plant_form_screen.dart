@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/garden_state.dart';
@@ -9,9 +11,10 @@ import '../widgets/app_navigation.dart';
 import '../widgets/plant_form_widgets.dart';
 
 class PlantFormScreen extends StatefulWidget {
-  const PlantFormScreen({super.key, required this.garden});
+  const PlantFormScreen({super.key, required this.garden, this.plantId});
 
   final GardenState garden;
+  final int? plantId;
 
   @override
   State<PlantFormScreen> createState() => _PlantFormScreenState();
@@ -38,7 +41,8 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
     'Dracaena trifasciata',
     for (final plant in widget.garden.plants) plant.species,
   };
-  static const _intervals = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
+  final _intervals = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
+  Plant? _original;
 
   String? _room;
   String? _selectedSpecies;
@@ -46,6 +50,26 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
   bool _reminder = true;
   bool _saving = false;
   bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.plantId == null) return;
+    final plant = widget.garden.plants
+        .where((p) => p.id == widget.plantId)
+        .firstOrNull;
+    if (plant == null) return;
+    _original = plant;
+    _name.text = plant.name;
+    _room = plant.room;
+    _selectedSpecies = plant.species;
+    _reminder = plant.reminderEnabled;
+    _days = plant.wateringIntervalDays;
+    if (!_intervals.contains(_days)) {
+      _intervals.add(plant.wateringIntervalDays);
+      _intervals.sort();
+    }
+  }
 
   @override
   void dispose() {
@@ -71,15 +95,20 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
       _failed = false;
     });
     final plant = Plant(
+      id: widget.plantId,
       name: _name.text,
       room: _room!,
       species: _selectedSpecies!,
       wateringIntervalDays: _days!,
       reminderEnabled: _reminder,
-      createdAt: DateTime.now().toUtc(),
+      createdAt: _original?.createdAt ?? DateTime.now().toUtc(),
     );
     try {
-      await widget.garden.insert(plant);
+      if (widget.plantId == null) {
+        await widget.garden.insert(plant);
+      } else {
+        await widget.garden.updateDetails(plant);
+      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -129,25 +158,27 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: SubpageTopBar(
-          title: 'Add a Plant',
+          title: widget.plantId == null ? 'Add a Plant' : 'Edit Plant',
           onBack: () {
             if (!_saving) Navigator.of(context).maybePop();
           },
         ),
-        body: SafeArea(
-          top: false,
-          child: Form(
-            key: _form,
-            canPop: !_saving,
-            autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-            child: Column(
-              children: [
-                Expanded(child: _buildFields()),
-                _buildSaveAction(theme),
-              ],
-            ),
-          ),
-        ),
+        body: widget.plantId != null && _original == null
+            ? const Center(child: Text('Plant not found.'))
+            : SafeArea(
+                top: false,
+                child: Form(
+                  key: _form,
+                  canPop: !_saving,
+                  autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+                  child: Column(
+                    children: [
+                      Expanded(child: _buildFields()),
+                      _buildSaveAction(theme),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
@@ -160,7 +191,12 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
       child: Column(
         spacing: AppTheme.inset,
         children: [
-          const UploadPhotoContainer(),
+          UploadPhotoContainer(
+            image: switch (_original?.photoPath) {
+              final String path when path.isNotEmpty => FileImage(File(path)),
+              _ => null,
+            },
+          ),
           AppTextField(
             label: 'Plant Name',
             hint: 'e.g., Monstera Deliciosa',
@@ -226,6 +262,11 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
                 color: theme.colorScheme.error,
               ),
             ),
+          ),
+        if (widget.plantId != null)
+          TextButton(
+            onPressed: _saving ? null : () => Navigator.pop(context),
+            child: const Text('Cancel'),
           ),
         PrimaryButton(text: 'Save Plant', onPressed: _save, loading: _saving),
       ],
