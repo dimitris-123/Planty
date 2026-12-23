@@ -58,6 +58,12 @@ class PlantRepository {
     }
   }
 
+  Future<void> updateNote(int id, String note) async {
+    final text = note.trim();
+    if (text.isEmpty) throw ArgumentError('A note must contain text');
+    await _updateFields(id, {'note': text});
+  }
+
   /// Keep a write and the subsequent list read in the same SQLite transaction.
   Future<T> transaction<T>(Future<T> Function(PlantRepository) action) {
     final db = _db;

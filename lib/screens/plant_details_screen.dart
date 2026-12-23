@@ -104,7 +104,16 @@ class _PlantDetailsScreenState extends State<PlantDetailsScreen> {
             ),
           ),
         const SizedBox(height: 14),
-        NotesCard(note: plant.note),
+        NotesCard(
+          note: plant.note,
+          onAddNote: () => showDialog<void>(
+            context: context,
+            builder: (_) => _NoteDialog(
+              initialNote: plant.note ?? '',
+              onSave: (note) => widget.garden.updateNote(widget.plantId, note),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -131,6 +140,89 @@ class _PlantDetailsScreenState extends State<PlantDetailsScreen> {
     bottomNavigationBar: PlantyBottomNavigationBar(
       selectedIndex: null,
       onDestinationSelected: (index) => Navigator.pop(context, index),
+    ),
+  );
+}
+
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({required this.initialNote, required this.onSave});
+
+  final String initialNote;
+  final Future<void> Function(String) onSave;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _form = GlobalKey<FormState>();
+  late String _text = widget.initialNote;
+  bool _saving = false;
+  bool _failed = false;
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await widget.onSave(_text.trim());
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => Form(
+    key: _form,
+    canPop: !_saving,
+    child: AlertDialog(
+      scrollable: true,
+      backgroundColor: Colors.white,
+      title: const Text('Add Note'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            initialValue: widget.initialNote,
+            autofocus: true,
+            enabled: !_saving,
+            minLines: 2,
+            maxLines: 5,
+            decoration: const InputDecoration(labelText: 'Note'),
+            onChanged: (value) => _text = value,
+            validator: (value) =>
+                (value ?? '').trim().isEmpty ? 'Enter a note.' : null,
+          ),
+          if (_failed)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Could not save your note. Please try again.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          style: FilledButton.styleFrom(backgroundColor: PlantyColors.figLeaf),
+          child: Text(_saving ? 'Saving…' : 'Save'),
+        ),
+      ],
     ),
   );
 }

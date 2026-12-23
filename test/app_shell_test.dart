@@ -321,6 +321,63 @@ void main() {
     },
   );
 
+  testWidgets('Notes prefill, cancel and persist only for the selected plant', (
+    tester,
+  ) async {
+    final repo = PlantRepository(db);
+    final fern = await repo.insert(plant('Fern'));
+    final ivy = await repo.insert(plant('Ivy'));
+    await repo.updateNote(ivy, 'Keep in shade');
+    final ivyBefore = (await repo.getById(ivy))!.toMap();
+    await start(tester);
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    final addNote = find.text('+ Add Note');
+    final input = find.byType(TextFormField);
+    final save = find.text('Save');
+    await tap(find.byKey(ValueKey(ivy)));
+    await tap(addNote);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+      'Keep in shade',
+    );
+    await tester.enterText(input, 'Discard this');
+    await tap(find.text('Cancel'));
+    expect(find.text('Keep in shade'), findsOneWidget);
+    await tap(find.byTooltip('Back'));
+    await tap(find.byKey(ValueKey(fern)));
+    await tap(addNote);
+    await tester.enterText(input, '  ');
+    await tap(save);
+    expect(find.text('Enter a note.'), findsOneWidget);
+    expect((await repo.getById(fern))!.note, isNull);
+    await tester.enterText(input, '  Rotate weekly  ');
+    await db.execute('PRAGMA query_only = ON');
+    await tap(save);
+    expect(find.textContaining('Could not save your note'), findsOneWidget);
+    await db.execute('PRAGMA query_only = OFF');
+    await tap(save);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Rotate weekly'), findsOneWidget);
+    await tap(addNote);
+    await tester.enterText(input, 'East window');
+    await tap(save);
+    expect(find.text('East window'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      db = await open();
+    });
+    await start(tester);
+    await tap(find.byKey(ValueKey(fern)));
+    expect(find.text('East window'), findsOneWidget);
+    expect((await PlantRepository(db).getById(ivy))!.toMap(), ivyBefore);
+  });
+
   testWidgets('A database that opens after shell disposal is closed', (
     tester,
   ) async {
