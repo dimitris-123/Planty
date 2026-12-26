@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/care_task.dart';
 import '../models/plant.dart';
 import '../services/care_service.dart';
+import '../services/progress_service.dart';
 import 'plant_repository.dart';
 
 class GardenState extends ChangeNotifier {
@@ -14,16 +17,34 @@ class GardenState extends ChangeNotifier {
   List<Plant> _plants = const [];
   List<CareTask> _tasks = const [];
   bool _disposed = false;
+  Timer? _midnight;
 
   List<Plant> get plants => _plants;
   List<CareTask> get careTasks => _tasks;
   List<CareTask> get pendingTasks => _care.pendingTasks(_plants, _tasks);
+  Iterable<CareTask> get calendarTasks => [
+    ..._tasks.where((task) => task.completedAt != null),
+    ...pendingTasks,
+  ];
+  DateTime get now => _care.now;
+  CareProgress get progress => ProgressService.calculate(calendarTasks, now);
   WateringSchedule wateringFor(Plant plant) => _care.wateringFor(plant, _tasks);
   bool needsWater(Plant plant) => _care.needsWater(plant, _tasks);
 
   Future<void> load() async {
     final snapshot = await _repository.transaction(_read);
     _publish(snapshot);
+    if (!_disposed) _scheduleDayChange();
+  }
+
+  void _scheduleDayChange() {
+    _midnight?.cancel();
+    final local = now.toLocal();
+    final tomorrow = DateTime(local.year, local.month, local.day + 1);
+    _midnight = Timer(tomorrow.difference(local), () {
+      _scheduleDayChange();
+      notifyListeners();
+    });
   }
 
   Future<int> insert(Plant plant) => _write((repo) => repo.insert(plant));
@@ -68,6 +89,7 @@ class GardenState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _midnight?.cancel();
     super.dispose();
   }
 }

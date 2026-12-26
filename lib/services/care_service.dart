@@ -25,6 +25,7 @@ class CareService {
   CareService({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
+  DateTime get now => _clock();
 
   bool needsWater(Plant plant, Iterable<CareTask> tasks) =>
       wateringFor(plant, tasks).needsWater(_clock());

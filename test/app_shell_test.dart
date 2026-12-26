@@ -61,10 +61,9 @@ void main() {
         .widget<MyGardenScreen>(find.byType(MyGardenScreen))
         .garden;
     expect(find.text('No plants yet'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('Not available yet'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('0/0 tasks'), findsOneWidget);
     expect(find.text('0 plants need water'), findsOneWidget);
-    expect(find.text('—'), findsOneWidget);
     await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();
     expect(find.text('Search plants...'), findsOneWidget);

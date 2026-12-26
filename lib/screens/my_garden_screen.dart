@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/garden_state.dart';
 import '../models/plant.dart';
+import '../services/progress_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/planty_icon.dart';
 import '../widgets/garden_cards.dart';
@@ -28,6 +29,7 @@ class MyGardenScreen extends StatelessWidget {
     listenable: garden,
     builder: (context, _) {
       final plants = garden.plants;
+      final progress = garden.progress;
       return SingleChildScrollView(
         padding: const EdgeInsets.all(AppTheme.inset),
         child: Column(
@@ -36,6 +38,7 @@ class MyGardenScreen extends StatelessWidget {
             _GardenSummary(
               count: plants.length,
               dueCount: plants.where(garden.needsWater).length,
+              streak: progress.streak,
             ),
             const SizedBox(height: 37),
             SectionHeader(title: 'My Plants', onSeeAll: onSeeAll),
@@ -65,7 +68,7 @@ class MyGardenScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 33),
-            const _WeeklyGoal(),
+            _WeeklyGoal(progress: progress),
           ],
         ),
       );
@@ -74,10 +77,15 @@ class MyGardenScreen extends StatelessWidget {
 }
 
 class _GardenSummary extends StatelessWidget {
-  const _GardenSummary({required this.count, required this.dueCount});
+  const _GardenSummary({
+    required this.count,
+    required this.dueCount,
+    required this.streak,
+  });
 
   final int count;
   final int dueCount;
+  final int streak;
 
   @override
   Widget build(BuildContext context) => IntrinsicHeight(
@@ -96,14 +104,10 @@ class _GardenSummary extends StatelessWidget {
                 icon: PlantyIcon.spa.build(),
               ),
               const SizedBox(height: 21.22),
-              Semantics(
-                label: 'Day streak unavailable',
-                excludeSemantics: true,
-                child: GardenStatCard(
-                  label: 'DAY STREAK',
-                  value: '—',
-                  icon: PlantyIcon.localFireDepartment.build(),
-                ),
+              GardenStatCard(
+                label: 'DAY STREAK',
+                value: '$streak',
+                icon: PlantyIcon.localFireDepartment.build(),
               ),
             ],
           ),
@@ -224,7 +228,8 @@ class _EmptyGarden extends StatelessWidget {
 }
 
 class _WeeklyGoal extends StatelessWidget {
-  const _WeeklyGoal();
+  const _WeeklyGoal({required this.progress});
+  final CareProgress progress;
 
   @override
   Widget build(BuildContext context) => Card.outlined(
@@ -250,7 +255,7 @@ class _WeeklyGoal extends StatelessWidget {
                 ),
               ),
               Text(
-                'Not available yet',
+                '${progress.completed}/${progress.total} tasks',
                 style: GardenCardTheme.text.copyWith(
                   fontSize: 12,
                   height: 16 / 12,
@@ -260,14 +265,14 @@ class _WeeklyGoal extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Container(
-            height: 8,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              color: Color.alphaBlend(
-                PlantyColors.azeitona.withValues(alpha: .25),
-                Colors.white,
-              ),
+          LinearProgressIndicator(
+            minHeight: 8,
+            value: progress.fraction,
+            color: PlantyColors.figLeaf,
+            borderRadius: BorderRadius.circular(4),
+            backgroundColor: Color.alphaBlend(
+              PlantyColors.azeitona.withValues(alpha: .25),
+              Colors.white,
             ),
           ),
         ],
