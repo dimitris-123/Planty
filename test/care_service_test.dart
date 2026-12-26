@@ -52,6 +52,25 @@ void main() {
     plantId = await garden.insert(plant());
   });
 
+  test('An automatic calendar checkbox cannot complete a different reminder or a stale occurrence', () async {
+    final occurrence = garden.pendingTasks.single.scheduledAt;
+    final earlier = await garden.saveReminder(
+      CareTask(
+        plantId: plantId,
+        type: CareTaskType.watering,
+        scheduledAt: DateTime(2026, 12, 18),
+      ),
+    );
+    expect(await garden.waterPlant(plantId, occurrence: occurrence), isTrue);
+    expect(
+      garden.careTasks.singleWhere((t) => t.id == earlier).completedAt,
+      isNull,
+    );
+    now = DateTime(2026, 12, 20);
+    expect(await garden.waterPlant(plantId, occurrence: occurrence), isFalse);
+    expect(garden.careTasks.where((t) => t.completedAt != null), hasLength(1));
+  });
+
   test('First watering, local day rollover, overdue and an interval edit survive restart', () async {
     final fern = garden.plants.single;
     expect(garden.wateringFor(fern).lastWatering, isNull);

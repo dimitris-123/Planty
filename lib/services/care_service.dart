@@ -106,34 +106,42 @@ class CareService {
       repo.care.complete(taskId, _clock());
 
   /// Details and a derived calendar occurrence use this same atomic operation.
-  Future<bool> waterPlant(PlantRepository repository, int plantId) =>
-      repository.transaction((repo) async {
-        final plant = await repo.getById(plantId);
-        if (plant == null) throw StateError('Plant $plantId does not exist');
-        final tasks = await repo.care.list(plantId: plantId);
-        final schedule = wateringFor(plant, tasks);
-        final now = _clock();
-        final today = _day(now);
-        final last = schedule.lastWatering;
-        if (last != null && _day(last) == today) return false;
+  Future<bool> waterPlant(
+    PlantRepository repository,
+    int plantId, {
+    DateTime? occurrence,
+  }) => repository.transaction((repo) async {
+    final plant = await repo.getById(plantId);
+    if (plant == null) throw StateError('Plant $plantId does not exist');
+    final tasks = await repo.care.list(plantId: plantId);
+    final schedule = wateringFor(plant, tasks);
+    final now = _clock();
+    final today = _day(now);
+    final last = schedule.lastWatering;
+    if (last != null && _day(last) == today) return false;
+    if (occurrence != null && occurrence != schedule.nextWatering) return false;
 
-        for (final task in tasks) {
-          if (task.type == CareTaskType.watering &&
-              task.completedAt == null &&
-              !_day(task.scheduledAt).isAfter(today)) {
-            return repo.care.complete(task.id!, now);
-          }
-        }
-        await repo.care.save(
-          CareTask(
-            plantId: plantId,
-            type: CareTaskType.watering,
-            scheduledAt: schedule.nextWatering.isAfter(now)
-                ? now
-                : schedule.nextWatering,
-            completedAt: now,
-          ),
-        );
-        return true;
-      });
+    for (final task in tasks) {
+      if (task.type != CareTaskType.watering || task.completedAt != null) {
+        continue;
+      }
+      if (occurrence != null) {
+        // A reminder may have replaced the displayed automatic occurrence.
+        if (_day(task.scheduledAt) == _day(occurrence)) return false;
+      } else if (!_day(task.scheduledAt).isAfter(today)) {
+        return repo.care.complete(task.id!, now);
+      }
+    }
+    await repo.care.save(
+      CareTask(
+        plantId: plantId,
+        type: CareTaskType.watering,
+        scheduledAt:
+            occurrence ??
+            (schedule.nextWatering.isAfter(now) ? now : schedule.nextWatering),
+        completedAt: now,
+      ),
+    );
+    return true;
+  });
 }

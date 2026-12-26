@@ -60,8 +60,8 @@ class GardenState extends ChangeNotifier {
   Future<int> saveReminder(CareTask task) =>
       _write((repo) => _care.saveReminder(repo, task));
 
-  Future<bool> waterPlant(int plantId) =>
-      _write((repo) => _care.waterPlant(repo, plantId));
+  Future<bool> waterPlant(int plantId, {DateTime? occurrence}) =>
+      _write((repo) => _care.waterPlant(repo, plantId, occurrence: occurrence));
 
   Future<bool> completeTask(int taskId) =>
       _write((repo) => _care.completeTask(repo, taskId));

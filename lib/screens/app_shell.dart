@@ -12,6 +12,7 @@ import 'all_plants_screen.dart';
 import 'my_garden_screen.dart';
 import 'plant_details_screen.dart';
 import 'plant_form_screen.dart';
+import 'smart_watering_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.openDatabase});
@@ -70,7 +71,10 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  Widget _buildHome(BuildContext context, AsyncSnapshot<void> snapshot) {
+  Widget _gardenTab(
+    AsyncSnapshot<void> snapshot,
+    Widget Function(GardenState) content,
+  ) {
     if (snapshot.connectionState != ConnectionState.done) {
       return const Center(
         child: CircularProgressIndicator(
@@ -107,13 +111,7 @@ class _AppShellState extends State<AppShell> {
         ),
       );
     }
-    return MyGardenScreen(
-      garden: _garden!,
-      onAddPlant: _openAddPlant,
-      onSeeAll: () => _openGardenPage(AllPlantsScreen(garden: _garden!)),
-      onOpenPlant: (id) =>
-          _openGardenPage(PlantDetailsScreen(garden: _garden!, plantId: id)),
-    );
+    return content(_garden!);
   }
 
   @override
@@ -123,13 +121,30 @@ class _AppShellState extends State<AppShell> {
     body: SafeArea(
       top: false,
       bottom: false,
-      child: IndexedStack(
-        index: _selectedIndex,
-        children: [
-          FutureBuilder<void>(future: _startup, builder: _buildHome),
-          const _Placeholder('Plant Lighting'),
-          const _Placeholder('Smart Watering'),
-        ],
+      child: FutureBuilder<void>(
+        future: _startup,
+        builder: (context, snapshot) => IndexedStack(
+          index: _selectedIndex,
+          children: [
+            _gardenTab(
+              snapshot,
+              (garden) => MyGardenScreen(
+                garden: garden,
+                onAddPlant: _openAddPlant,
+                onSeeAll: () =>
+                    _openGardenPage(AllPlantsScreen(garden: garden)),
+                onOpenPlant: (id) => _openGardenPage(
+                  PlantDetailsScreen(garden: garden, plantId: id),
+                ),
+              ),
+            ),
+            const _Placeholder('Plant Lighting'),
+            _gardenTab(
+              snapshot,
+              (garden) => SmartWateringScreen(garden: garden),
+            ),
+          ],
+        ),
       ),
     ),
     bottomNavigationBar: PlantyBottomNavigationBar(

@@ -7,6 +7,7 @@ import 'package:planty/data/app_database.dart';
 import 'package:planty/data/plant_repository.dart';
 import 'package:planty/main.dart';
 import 'package:planty/models/plant.dart';
+import 'package:planty/models/care_task.dart';
 import 'package:planty/screens/app_shell.dart';
 import 'package:planty/screens/my_garden_screen.dart';
 import 'package:planty/screens/plant_details_screen.dart';
@@ -376,6 +377,89 @@ void main() {
     expect(find.text('East window'), findsOneWidget);
     expect((await PlantRepository(db).getById(ivy))!.toMap(), ivyBefore);
   });
+
+  testWidgets(
+    'Diary dates select the right tasks and one checkbox persists across restart',
+    (tester) async {
+      final repo = PlantRepository(db);
+      final fern = await repo.insert(plant('Fern'));
+      final ivy = await repo.insert(plant('Ivy'));
+      final today = DateTime.now();
+      final other = DateTime(
+        today.year,
+        today.month,
+        today.day + (today.weekday == 1 ? 1 : -1),
+      );
+      final water = await repo.care.save(
+        CareTask(
+          plantId: fern,
+          type: CareTaskType.watering,
+          scheduledAt: today,
+        ),
+      );
+      await repo.care.save(
+        CareTask(
+          plantId: ivy,
+          type: CareTaskType.healthCheck,
+          scheduledAt: other,
+        ),
+      );
+      await start(tester, width: 320);
+      await tester.tap(find.text('Diary'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fern'), findsOneWidget);
+      expect(find.text('Ivy'), findsNothing);
+      await tester.tap(find.text('${other.day}'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ivy'), findsOneWidget);
+      expect(find.text('Health check'), findsOneWidget);
+      await tester.tap(find.text('See more'));
+      await tester.pumpAndSettle();
+      final picker = find.byType(DatePickerDialog);
+      if (other.month != today.month) {
+        final labels = MaterialLocalizations.of(tester.element(picker));
+        await tester.tap(
+          find.byTooltip(
+            other.isBefore(today)
+                ? labels.nextMonthTooltip
+                : labels.previousMonthTooltip,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(
+        find.descendant(of: picker, matching: find.text('${today.day}')).last,
+      );
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fern'), findsOneWidget);
+      final checkbox = find.byType(Checkbox);
+      await tester.ensureVisible(checkbox);
+      await tester.tap(checkbox);
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+      expect(
+        (await repo.care.list()).where((t) => t.completedAt != null).single.id,
+        water,
+      );
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 plant needs water'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey(fern)));
+      await tester.pumpAndSettle();
+      expect(find.text('Watered'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        db = await open();
+      });
+      await start(tester);
+      await tester.tap(find.text('Diary'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+    },
+  );
 
   testWidgets('A database that opens after shell disposal is closed', (
     tester,
