@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/planty_icon.dart';
+import 'dashed_outline.dart';
 
 const _corners = BorderRadius.all(Radius.circular(16));
 
@@ -50,7 +49,7 @@ class UploadPhotoContainer extends StatelessWidget {
           borderRadius: _corners,
           clipBehavior: Clip.antiAlias,
           child: CustomPaint(
-            foregroundPainter: const _UploadOutline(),
+            foregroundPainter: const DashedOutline(_corners),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -73,35 +72,6 @@ class UploadPhotoContainer extends StatelessWidget {
       ),
     );
   }
-}
-
-class _UploadOutline extends CustomPainter {
-  const _UploadOutline();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final outline = Path()
-      ..addRRect(_corners.toRRect(Offset.zero & size).deflate(.5));
-    final dashes = Path();
-    for (final edge in outline.computeMetrics()) {
-      for (double offset = 0; offset < edge.length; offset += 8) {
-        dashes.addPath(
-          edge.extractPath(offset, math.min(offset + 4, edge.length)),
-          Offset.zero,
-        );
-      }
-    }
-    canvas.drawPath(
-      dashes,
-      Paint()
-        ..color = PlantyColors.cardOutline
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_UploadOutline oldDelegate) => false;
 }
 
 /// A controlled watering reminder. The parent owns the switch value.
