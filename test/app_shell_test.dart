@@ -461,6 +461,93 @@ void main() {
     },
   );
 
+  testWidgets('Diary saves reminders for the chosen plant and future day', (
+    tester,
+  ) async {
+    final repo = PlantRepository(db);
+    final fern = await repo.insert(plant('Fern'));
+    final ivy = await repo.insert(plant('Ivy'));
+    await start(tester);
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Diary'));
+    final add = find.widgetWithText(OutlinedButton, 'Add Reminder');
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tap(add);
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    await tap(find.byType(DropdownButton<int>));
+    await tap(find.text('Fern').last);
+    await tap(find.text('Choose time'));
+    await tap(find.text('OK'));
+    await tap(save); // The current minute has already started.
+    expect(find.text('Choose a valid future date and time.'), findsOneWidget);
+    await tap(find.text('Cancel'));
+    expect(await repo.care.list(), isEmpty);
+
+    final today = DateTime.now();
+    for (final (offset, name, label) in [
+      (1, 'Fern', 'Health check'),
+      (2, 'Ivy', 'Check soil before watering'),
+    ]) {
+      final day = DateTime(today.year, today.month, today.day + offset);
+      await tap(add);
+      await tap(find.byType(DropdownButton<int>));
+      await tap(find.text(name).last);
+      await tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Watering'),
+        ),
+      );
+      await tap(find.text(label).last);
+      await tap(find.byIcon(Icons.calendar_today));
+      final picker = find.byType(DatePickerDialog);
+      if (tester.widget<DatePickerDialog>(picker).initialDate!.month !=
+          day.month) {
+        await tap(
+          find.byTooltip(
+            MaterialLocalizations.of(tester.element(picker)).nextMonthTooltip,
+          ),
+        );
+      }
+      await tap(
+        find.descendant(of: picker, matching: find.text('${day.day}')).last,
+      );
+      await tap(find.text('OK'));
+      await tap(find.text('Choose time'));
+      await tap(find.text('OK'));
+      await tap(save);
+      expect(find.text(name), findsOneWidget);
+      expect(find.text(label), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      db = await open();
+    });
+    await start(tester);
+    final tasks = tester
+        .widget<MyGardenScreen>(find.byType(MyGardenScreen))
+        .garden
+        .careTasks;
+    expect(tasks, hasLength(2));
+    for (final (id, offset, type) in [
+      (fern, 1, CareTaskType.healthCheck),
+      (ivy, 2, CareTaskType.soilCheck),
+    ]) {
+      final task = tasks.singleWhere((t) => t.plantId == id);
+      expect(task.type, type);
+      expect(
+        DateUtils.dateOnly(task.scheduledAt.toLocal()),
+        DateTime(today.year, today.month, today.day + offset),
+      );
+    }
+  });
+
   testWidgets('A database that opens after shell disposal is closed', (
     tester,
   ) async {

@@ -3,17 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../data/garden_state.dart';
 import '../models/care_task.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_fields.dart';
 import '../widgets/care_widgets.dart';
 
+String _taskLabel(CareTaskType type) => switch (type) {
+  CareTaskType.watering => 'Watering',
+  CareTaskType.soilCheck => 'Check soil before watering',
+  CareTaskType.healthCheck => 'Health check',
+};
+
 class SmartWateringScreen extends StatefulWidget {
-  const SmartWateringScreen({
-    super.key,
-    required this.garden,
-    this.onAddReminder,
-  });
+  const SmartWateringScreen({super.key, required this.garden});
 
   final GardenState garden;
-  final VoidCallback? onAddReminder;
 
   @override
   State<SmartWateringScreen> createState() => _SmartWateringScreenState();
@@ -22,6 +24,18 @@ class SmartWateringScreen extends StatefulWidget {
 class _SmartWateringScreenState extends State<SmartWateringScreen> {
   DateTime? _selection;
   final _saving = <(int, int?, DateTime)>{};
+
+  Future<void> _addReminder(DateTime day) async {
+    final garden = widget.garden;
+    final id = await showDialog<int>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ReminderDialog(garden: garden, selectedDay: day),
+    );
+    if (id == null || !mounted) return;
+    final task = garden.careTasks.firstWhere((task) => task.id == id);
+    setState(() => _selection = task.scheduledAt.toLocal());
+  }
 
   Future<void> _pickDay(DateTime selected) async {
     final years = [
@@ -118,11 +132,7 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
             CareTaskRow(
               key: ValueKey((task.plantId, task.id, task.scheduledAt)),
               plantName: plants[task.plantId]!.name,
-              description: switch (task.type) {
-                CareTaskType.watering => 'Watering',
-                CareTaskType.soilCheck => 'Check soil before watering',
-                CareTaskType.healthCheck => 'Health check',
-              },
+              description: _taskLabel(task.type),
               completed: task.completedAt != null,
               onComplete:
                   _saving.contains((task.plantId, task.id, task.scheduledAt)) ||
@@ -137,7 +147,7 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
           ],
           const SizedBox(height: 4),
           OutlinedButton.icon(
-            onPressed: widget.onAddReminder,
+            onPressed: plants.isEmpty ? null : () => _addReminder(day),
             icon: const Icon(Icons.add),
             label: const Text('Add Reminder'),
             style: OutlinedButton.styleFrom(
@@ -151,5 +161,140 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
         ],
       );
     },
+  );
+}
+
+class _ReminderDialog extends StatefulWidget {
+  const _ReminderDialog({required this.garden, required this.selectedDay});
+
+  final GardenState garden;
+  final DateTime selectedDay;
+
+  @override
+  State<_ReminderDialog> createState() => _ReminderDialogState();
+}
+
+class _ReminderDialogState extends State<_ReminderDialog> {
+  int? _plantId;
+  CareTaskType _type = CareTaskType.watering;
+  late DateTime _day = widget.selectedDay.isBefore(widget.garden.now)
+      ? widget.garden.now.toLocal()
+      : widget.selectedDay;
+  TimeOfDay? _time;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(widget.garden.now.toLocal());
+    final initial = _day.isBefore(today) ? today : _day;
+    final day = await showDatePicker(
+      context: context,
+      firstDate: today,
+      initialDate: initial,
+      lastDate: DateTime(initial.year > 2100 ? initial.year : 2100, 12, 31),
+    );
+    if (day != null && mounted) setState(() => _day = day);
+  }
+
+  Future<void> _pickTime() async {
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _time ?? TimeOfDay.fromDateTime(widget.garden.now.toLocal()),
+    );
+    if (time != null && mounted) setState(() => _time = time);
+  }
+
+  Future<void> _save() async {
+    final plantId = _plantId;
+    final time = _time;
+    if (_saving || plantId == null || time == null) return;
+    final date = DateTime(
+      _day.year,
+      _day.month,
+      _day.day,
+      time.hour,
+      time.minute,
+    );
+    if (!date.isAfter(widget.garden.now) || date.hour != time.hour) {
+      setState(() => _error = 'Choose a valid future date and time.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final id = await widget.garden.saveReminder(
+        CareTask(plantId: plantId, type: _type, scheduledAt: date),
+      );
+      if (mounted) Navigator.pop(context, id);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Could not save your reminder. Please try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: AlertDialog(
+      scrollable: true,
+      title: const Text('Add Reminder'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppDropdown<int>(
+            label: 'Plant',
+            hint: 'Select a plant',
+            value: _plantId,
+            items: [
+              for (final plant in widget.garden.plants)
+                DropdownMenuItem(value: plant.id, child: Text(plant.name)),
+            ],
+            onChanged: _saving ? null : (id) => setState(() => _plantId = id),
+          ),
+          const SizedBox(height: 12),
+          AppDropdown<CareTaskType>(
+            label: 'Care task',
+            value: _type,
+            items: [
+              for (final type in CareTaskType.values)
+                DropdownMenuItem(value: type, child: Text(_taskLabel(type))),
+            ],
+            onChanged: _saving ? null : (type) => setState(() => _type = type!),
+          ),
+          TextButton.icon(
+            onPressed: _saving ? null : _pickDate,
+            icon: const Icon(Icons.calendar_today),
+            label: Text(
+              MaterialLocalizations.of(context).formatMediumDate(_day),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: _saving ? null : _pickTime,
+            icon: const Icon(Icons.access_time),
+            label: Text(_time?.format(context) ?? 'Choose time'),
+          ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving || _plantId == null || _time == null
+              ? null
+              : _save,
+          child: const Text('Save'),
+        ),
+      ],
+    ),
   );
 }
