@@ -1,13 +1,18 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planty/data/app_database.dart';
+import 'package:planty/data/garden_state.dart';
+import 'package:planty/data/plant_repository.dart';
 import 'package:planty/data/settings_repository.dart';
 import 'package:planty/models/app_settings.dart';
 import 'package:planty/models/care_task.dart';
 import 'package:planty/models/light_reading.dart';
 import 'package:planty/models/plant.dart';
 import 'package:planty/services/session_service.dart';
+import 'package:planty/services/notification_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final instant = DateTime.parse('2026-12-18T00:15:12.123456+02:00');
@@ -78,6 +83,83 @@ void main() {
       db = await open();
       addTearDown(() => db.close());
     });
+
+    test(
+      'Watering alarms follow committed Diary and preference changes',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        const channel = MethodChannel(
+          'dexterous.com/flutter/local_notifications',
+        );
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        final alarms = <int, Map>{};
+        var allowed = false;
+        var scheduled = 0;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          switch (call.method) {
+            case 'initialize':
+            case 'canScheduleExactNotifications':
+              return true;
+            case 'areNotificationsEnabled':
+            case 'requestNotificationsPermission':
+              return allowed;
+            case 'pendingNotificationRequests':
+              return alarms.values.toList();
+            case 'zonedSchedule':
+              alarms[call.arguments['id']] = call.arguments as Map;
+              scheduled++;
+            case 'cancel':
+              alarms.remove(call.arguments['id']);
+          }
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final id = await db.insert('plants', plant().toMap());
+        final garden = GardenState(
+          PlantRepository(db),
+          syncNotifications: ({requestPermission = false}) =>
+              NotificationService.instance.sync(
+                db,
+                requestPermission: requestPermission,
+              ),
+        );
+        addTearDown(garden.dispose);
+        final at = DateTime.now().add(const Duration(days: 1));
+        final reminder = CareTask(
+          plantId: id,
+          type: CareTaskType.watering,
+          scheduledAt: at,
+        );
+        final taskId = await garden.saveReminder(reminder);
+        expect(garden.careTasks.single.id, taskId);
+        expect(alarms, isEmpty);
+        allowed = true;
+        await garden.load();
+        await garden.load();
+        expect(scheduled, 1);
+        final originalTime = alarms[taskId]!['scheduledDateTime'];
+        await garden.rescheduleReminder(
+          taskId,
+          at.add(const Duration(hours: 1)),
+        );
+        expect(alarms.keys, [taskId]);
+        expect(alarms[taskId]!['scheduledDateTime'], isNot(originalTime));
+        final settings = SettingsRepository(db);
+        await settings.updatePreferences(wateringReminders: false);
+        expect(alarms, isEmpty);
+        await settings.updatePreferences(wateringReminders: true);
+        expect(alarms.keys, [taskId]);
+        await garden.completeTask(taskId);
+        expect(alarms, isEmpty);
+        final next = await garden.saveReminder(reminder);
+        expect(alarms.keys, [next]);
+        await garden.cancelReminder(next);
+        expect(alarms, isEmpty);
+      },
+    );
 
     test('Demo session survives restart and logout preserves preferences and plants', () async {
       final plantId = await db.insert('plants', plant().toMap());

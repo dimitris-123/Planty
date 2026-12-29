@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../models/app_settings.dart';
+import '../services/notification_service.dart';
 
 class SettingsRepository {
   const SettingsRepository(this._db);
@@ -23,13 +24,22 @@ class SettingsRepository {
     bool? wateringReminders,
     bool? weatherAlerts,
     bool? dailyCareSummary,
-  }) => _update({
-    if (wateringReminders != null)
-      'watering_reminders': wateringReminders ? 1 : 0,
-    if (weatherAlerts != null) 'weather_alerts': weatherAlerts ? 1 : 0,
-    if (dailyCareSummary != null)
-      'daily_care_summary': dailyCareSummary ? 1 : 0,
-  });
+  }) async {
+    final settings = await _update({
+      if (wateringReminders != null)
+        'watering_reminders': wateringReminders ? 1 : 0,
+      if (weatherAlerts != null) 'weather_alerts': weatherAlerts ? 1 : 0,
+      if (dailyCareSummary != null)
+        'daily_care_summary': dailyCareSummary ? 1 : 0,
+    });
+    if (wateringReminders != null) {
+      await NotificationService.instance.sync(
+        _db,
+        requestPermission: wateringReminders,
+      );
+    }
+    return settings;
+  }
 
   Future<AppSettings> _update(Map<String, Object?> changes) =>
       _db.transaction((txn) async {

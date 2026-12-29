@@ -26,6 +26,23 @@ class CareRepository {
     return List.unmodifiable(rows.map(CareTask.fromMap));
   }
 
+  Future<bool> reschedule(int taskId, DateTime at) async =>
+      await _db.update(
+        'care_tasks',
+        {'scheduled_at': at.microsecondsSinceEpoch},
+        where: 'id = ? AND completed_at IS NULL',
+        whereArgs: [taskId],
+      ) ==
+      1;
+
+  Future<bool> cancel(int taskId) async =>
+      await _db.delete(
+        'care_tasks',
+        where: 'id = ? AND completed_at IS NULL',
+        whereArgs: [taskId],
+      ) ==
+      1;
+
   /// A repeated completion keeps the timestamp of the first successful tap.
   Future<bool> complete(int taskId, DateTime at) async {
     requirePositive(taskId, 'taskId');

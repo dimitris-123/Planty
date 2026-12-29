@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../data/garden_state.dart';
 import '../data/plant_repository.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_navigation.dart';
@@ -31,7 +32,12 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _loadGarden() async {
     final database = await widget.openDatabase();
-    final garden = GardenState(PlantRepository(database));
+    final garden = GardenState(
+      PlantRepository(database),
+      syncNotifications: ({requestPermission = false}) => NotificationService
+          .instance
+          .sync(database, requestPermission: requestPermission),
+    );
     try {
       if (!mounted) return;
       await garden.load();

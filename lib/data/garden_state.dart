@@ -9,11 +9,15 @@ import '../services/progress_service.dart';
 import 'plant_repository.dart';
 
 class GardenState extends ChangeNotifier {
-  GardenState(this._repository, {CareService? careService})
-    : _care = careService ?? CareService();
+  GardenState(
+    this._repository, {
+    CareService? careService,
+    this.syncNotifications,
+  }) : _care = careService ?? CareService();
 
   final PlantRepository _repository;
   final CareService _care;
+  final Future<void> Function({bool requestPermission})? syncNotifications;
   List<Plant> _plants = const [];
   List<CareTask> _tasks = const [];
   bool _disposed = false;
@@ -35,6 +39,7 @@ class GardenState extends ChangeNotifier {
     final snapshot = await _repository.transaction(_read);
     _publish(snapshot);
     if (!_disposed) _scheduleDayChange();
+    if (!_disposed) await syncNotifications?.call(requestPermission: true);
   }
 
   void _scheduleDayChange() {
@@ -57,8 +62,18 @@ class GardenState extends ChangeNotifier {
   Future<void> updateNote(int plantId, String note) =>
       _write((repo) => repo.updateNote(plantId, note));
 
-  Future<int> saveReminder(CareTask task) =>
-      _write((repo) => _care.saveReminder(repo, task));
+  Future<int> saveReminder(CareTask task) => _write(
+    (repo) => _care.saveReminder(repo, task),
+    requestPermission: task.type == CareTaskType.watering,
+  );
+
+  Future<bool> rescheduleReminder(int taskId, DateTime at) => _write(
+    (repo) => repo.care.reschedule(taskId, at),
+    requestPermission: true,
+  );
+
+  Future<bool> cancelReminder(int taskId) =>
+      _write((repo) => repo.care.cancel(taskId));
 
   Future<bool> waterPlant(int plantId, {DateTime? occurrence}) =>
       _write((repo) => _care.waterPlant(repo, plantId, occurrence: occurrence));
@@ -69,12 +84,18 @@ class GardenState extends ChangeNotifier {
   Future<(List<Plant>, List<CareTask>)> _read(PlantRepository repo) async =>
       (await repo.getAll(), await repo.care.list());
 
-  Future<T> _write<T>(Future<T> Function(PlantRepository) write) async {
+  Future<T> _write<T>(
+    Future<T> Function(PlantRepository) write, {
+    bool requestPermission = false,
+  }) async {
     final (result, snapshot) = await _repository.transaction((repo) async {
       final result = await write(repo);
       return (result, await _read(repo));
     });
     _publish(snapshot);
+    if (!_disposed) {
+      await syncNotifications?.call(requestPermission: requestPermission);
+    }
     return result;
   }
 
