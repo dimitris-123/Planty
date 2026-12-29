@@ -14,20 +14,24 @@ class NotificationService {
     importance: Importance.high,
   );
   bool _initialized = false;
-  Future<void> _queue = Future.value();
+  Future<void>? _pending;
 
   Future<void> sync(Database db, {bool requestPermission = false}) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return Future.value();
     }
     // Read committed state in order, even when settings and Diary write together.
-    return _queue = _queue.then((_) async {
+    final next = (_pending ?? Future<void>.value()).then((_) async {
       try {
         await _sync(db, requestPermission);
       } catch (error) {
         // A platform failure must never roll back or hide a saved Diary entry.
         debugPrint('Watering notifications unavailable: $error');
       }
+    });
+    _pending = next;
+    return next.whenComplete(() {
+      if (identical(_pending, next)) _pending = null;
     });
   }
 
