@@ -560,7 +560,7 @@ void main() {
   });
 
   testWidgets(
-    'Login validates credentials, restores the session and preserves the garden on logout',
+    'Login and Settings restore preferences and preserve the garden on logout',
     (tester) async {
       await SettingsRepository(db).setLoggedIn(false);
       await PlantRepository(db).insert(plant('Basil'));
@@ -591,6 +591,31 @@ void main() {
       expect(find.byType(AppShell), findsNothing);
       await submit(SessionService.demoPassword);
       expect(find.text('Basil'), findsOneWidget);
+      Future<void> openSettings() async {
+        await tester.tap(find.byTooltip('Menu'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Settings'));
+        await tester.pumpAndSettle();
+      }
+
+      List<bool> preferences() => tester
+          .widgetList<SwitchListTile>(find.byType(SwitchListTile))
+          .map((tile) => tile.value)
+          .toList();
+      await openSettings();
+      expect(preferences(), [true, false, false]);
+      for (final label in [
+        'Watering reminders',
+        'Weather alerts',
+        'Daily care summary',
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(preferences(), [false, true, true]);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Basil'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
@@ -598,8 +623,8 @@ void main() {
       });
       await start(tester);
       expect(find.text('Basil'), findsOneWidget);
-      await tester.tap(find.byTooltip('Menu'));
-      await tester.pumpAndSettle();
+      await openSettings();
+      expect(preferences(), [false, true, true]);
       await tester.tap(find.text('Log out'));
       await tester.pumpAndSettle();
       expect(login, findsOneWidget);

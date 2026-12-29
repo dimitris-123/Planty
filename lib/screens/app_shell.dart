@@ -12,6 +12,7 @@ import 'all_plants_screen.dart';
 import 'my_garden_screen.dart';
 import 'plant_details_screen.dart';
 import 'plant_form_screen.dart';
+import 'settings_screen.dart';
 import 'smart_watering_screen.dart';
 
 class AppShell extends StatefulWidget {
@@ -57,25 +58,21 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _openMenu() async {
-    final logout = await showModalBottomSheet<bool>(
+    final openSettings = await showModalBottomSheet<bool>(
       context: context,
       builder: (context) => SafeArea(
         child: ListTile(
-          title: const Text('Log out'),
+          title: const Text('Settings'),
           onTap: () => Navigator.pop(context, true),
         ),
       ),
     );
-    if (logout != true || !mounted) return;
-    try {
-      await widget.session.logout();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not log out. Please try again.')),
-        );
-      }
-    }
+    if (openSettings != true || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(session: widget.session),
+      ),
+    );
   }
 
   void _openAddPlant() {
