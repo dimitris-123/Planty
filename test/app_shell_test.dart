@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planty/data/app_database.dart';
 import 'package:planty/data/plant_repository.dart';
+import 'package:planty/data/settings_repository.dart';
+import 'package:planty/services/session_service.dart';
 import 'package:planty/main.dart';
 import 'package:planty/models/plant.dart';
 import 'package:planty/models/care_task.dart';
@@ -27,6 +31,7 @@ Plant plant(String name, {int? id, String room = 'Kitchen'}) => Plant(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   late Directory directory;
   late Database db;
@@ -37,9 +42,15 @@ void main() {
   );
 
   setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dexterous.com/flutter/local_notifications'),
+          (call) async => call.method == 'initialize' ? false : null,
+        );
     directory = await Directory.systemTemp.createTemp('planty_shell_');
     addTearDown(() => directory.delete(recursive: true));
     db = await open();
+    await SettingsRepository(db).setLoggedIn(true);
     addTearDown(() async {
       if (db.isOpen) await db.close();
     });
@@ -547,6 +558,55 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'Login validates credentials, restores the session and preserves the garden on logout',
+    (tester) async {
+      await SettingsRepository(db).setLoggedIn(false);
+      await PlantRepository(db).insert(plant('Basil'));
+      await start(tester);
+      final inputs = find.byType(TextFormField);
+      final login = find.text('Login');
+      await tester.tap(login);
+      await tester.pump();
+      expect(find.text('Enter your username.'), findsOneWidget);
+      expect(find.text('Enter your password.'), findsOneWidget);
+      expect(
+        tester
+            .widgetList<EditableText>(find.byType(EditableText))
+            .last
+            .obscureText,
+        isTrue,
+      );
+      Future<void> submit(String password) async {
+        await tester.enterText(inputs.first, SessionService.demoUsername);
+        await tester.enterText(inputs.last, password);
+        await tester.ensureVisible(login);
+        await tester.tap(login);
+        await tester.pumpAndSettle();
+      }
+
+      await submit('wrong');
+      expect(find.text('Incorrect username or password.'), findsOneWidget);
+      expect(find.byType(AppShell), findsNothing);
+      await submit(SessionService.demoPassword);
+      expect(find.text('Basil'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        db = await open();
+      });
+      await start(tester);
+      expect(find.text('Basil'), findsOneWidget);
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Log out'));
+      await tester.pumpAndSettle();
+      expect(login, findsOneWidget);
+      await submit(SessionService.demoPassword);
+      expect(find.text('Basil'), findsOneWidget);
+    },
+  );
 
   testWidgets('A database that opens after shell disposal is closed', (
     tester,

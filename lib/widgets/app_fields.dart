@@ -41,6 +41,8 @@ class AppTextField extends StatelessWidget {
     this.validator,
     this.onChanged,
     this.enabled = true,
+    this.obscureText = false,
+    this.decoration,
   }) : assert(controller == null || initialValue == null);
 
   final String label;
@@ -50,15 +52,20 @@ class AppTextField extends StatelessWidget {
   final FormFieldValidator<String>? validator;
   final ValueChanged<String>? onChanged;
   final bool enabled;
+  final bool obscureText;
+  final InputDecoration? decoration;
 
   @override
   Widget build(BuildContext context) => TextFormField(
     controller: controller,
     initialValue: initialValue,
     enabled: enabled,
+    obscureText: obscureText,
+    autocorrect: !obscureText,
+    enableSuggestions: !obscureText,
     validator: validator,
     onChanged: onChanged,
-    decoration: _fieldDecoration(context, label, hint),
+    decoration: decoration ?? _fieldDecoration(context, label, hint),
     style: Theme.of(context).textTheme.bodyLarge,
   );
 }

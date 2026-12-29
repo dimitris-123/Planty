@@ -63,6 +63,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/login_leaves.png
     - assets/icons/
     - assets/fonts/OFL.txt
   fonts:

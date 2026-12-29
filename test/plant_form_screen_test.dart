@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planty/data/app_database.dart';
 import 'package:planty/data/plant_repository.dart';
+import 'package:planty/data/settings_repository.dart';
 import 'package:planty/main.dart';
 import 'package:planty/models/plant.dart';
 import 'package:planty/models/care_task.dart';
@@ -13,6 +16,7 @@ import 'package:planty/widgets/plant_form_widgets.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   late Directory directory;
   late Database db;
@@ -23,9 +27,15 @@ void main() {
   );
 
   setUp(() async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('dexterous.com/flutter/local_notifications'),
+          (call) async => call.method == 'initialize' ? false : null,
+        );
     directory = await Directory.systemTemp.createTemp('planty_form_');
     addTearDown(() => directory.delete(recursive: true));
     db = await open();
+    await SettingsRepository(db).setLoggedIn(true);
     addTearDown(() async {
       if (db.isOpen) await db.close();
     });

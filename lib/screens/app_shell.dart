@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/garden_state.dart';
 import '../data/plant_repository.dart';
 import '../services/notification_service.dart';
+import '../services/session_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_navigation.dart';
@@ -16,9 +15,10 @@ import 'plant_form_screen.dart';
 import 'smart_watering_screen.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.openDatabase});
+  const AppShell({super.key, required this.database, required this.session});
 
-  final Future<Database> Function() openDatabase;
+  final Database database;
+  final SessionService session;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -26,12 +26,11 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
-  Database? _database;
   GardenState? _garden;
   late Future<void> _startup = _loadGarden();
 
   Future<void> _loadGarden() async {
-    final database = await widget.openDatabase();
+    final database = widget.database;
     final garden = GardenState(
       PlantRepository(database),
       syncNotifications: ({requestPermission = false}) => NotificationService
@@ -42,14 +41,11 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return;
       await garden.load();
       if (mounted) {
-        _database = database;
         _garden = garden;
       }
     } finally {
-      // A failed load or a shell removed during startup owns no open handle.
       if (_garden != garden) {
         garden.dispose();
-        await database.close();
       }
     }
   }
@@ -57,8 +53,29 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _garden?.dispose();
-    unawaited(_database?.close());
     super.dispose();
+  }
+
+  Future<void> _openMenu() async {
+    final logout = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListTile(
+          title: const Text('Log out'),
+          onTap: () => Navigator.pop(context, true),
+        ),
+      ),
+    );
+    if (logout != true || !mounted) return;
+    try {
+      await widget.session.logout();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not log out. Please try again.')),
+        );
+      }
+    }
   }
 
   void _openAddPlant() {
@@ -123,7 +140,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: Colors.white,
-    appBar: const PlantyAppBar(),
+    appBar: PlantyAppBar(onMenu: _openMenu),
     body: SafeArea(
       top: false,
       bottom: false,
