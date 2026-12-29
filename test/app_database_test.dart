@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planty/data/app_database.dart';
+import 'package:planty/data/settings_repository.dart';
 import 'package:planty/models/app_settings.dart';
 import 'package:planty/models/care_task.dart';
 import 'package:planty/models/light_reading.dart';
 import 'package:planty/models/plant.dart';
+import 'package:planty/services/session_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final instant = DateTime.parse('2026-12-18T00:15:12.123456+02:00');
@@ -75,6 +77,49 @@ void main() {
       addTearDown(() => directory.delete(recursive: true));
       db = await open();
       addTearDown(() => db.close());
+    });
+
+    test('Demo session survives restart and logout preserves preferences and plants', () async {
+      final plantId = await db.insert('plants', plant().toMap());
+      var session = await SessionService.load(SettingsRepository(db));
+      expect(session.settings.loggedIn, isFalse);
+      expect(
+        await session.login(SessionService.demoUsername, 'wrong'),
+        isFalse,
+      );
+      expect(session.settings.loggedIn, isFalse);
+      final changes = <AppSettings>[];
+      session.addListener(() => changes.add(session.settings));
+      expect(
+        await session.login(
+          SessionService.demoUsername,
+          SessionService.demoPassword,
+        ),
+        isTrue,
+      );
+      await session.updatePreferences(
+        wateringReminders: false,
+        weatherAlerts: true,
+      );
+      await session.updatePreferences(dailyCareSummary: true);
+      expect(changes.first.loggedIn, isTrue);
+      expect(changes.last.dailyCareSummary, isTrue);
+      session.dispose();
+      await db.close();
+      db = await open();
+      final repository = SettingsRepository(db);
+      session = await SessionService.load(repository);
+      addTearDown(session.dispose);
+      final preferences = const AppSettings(
+        wateringReminders: false,
+        weatherAlerts: true,
+        dailyCareSummary: true,
+      ).toMap();
+      expect(session.settings.toMap(), {...preferences, 'logged_in': 1});
+      await session.logout();
+      expect((await repository.load()).toMap(), preferences);
+      expect(session.settings.loggedIn, isFalse);
+      expect((await db.query('plants')).single['id'], plantId);
     });
 
     test(
