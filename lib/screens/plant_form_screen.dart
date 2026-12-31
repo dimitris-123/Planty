@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/garden_state.dart';
 import '../models/plant.dart';
+import '../services/photo_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_buttons.dart';
 import '../widgets/app_fields.dart';
@@ -11,10 +13,16 @@ import '../widgets/app_navigation.dart';
 import '../widgets/plant_form_widgets.dart';
 
 class PlantFormScreen extends StatefulWidget {
-  const PlantFormScreen({super.key, required this.garden, this.plantId});
+  const PlantFormScreen({
+    super.key,
+    required this.garden,
+    this.plantId,
+    this.photos = const PhotoService(),
+  });
 
   final GardenState garden;
   final int? plantId;
+  final PhotoService photos;
 
   @override
   State<PlantFormScreen> createState() => _PlantFormScreenState();
@@ -43,6 +51,8 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
   };
   final _intervals = [1, 2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
   Plant? _original;
+  File? _picked;
+  bool _picking = false;
 
   String? _room;
   String? _selectedSpecies;
@@ -77,8 +87,46 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
     super.dispose();
   }
 
+  Future<void> _pickPhoto() async {
+    if (_picking || _saving) return;
+    setState(() => _picking = true);
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: const Text('Camera'),
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+              ListTile(
+                title: const Text('Gallery'),
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null || !mounted) return;
+      final photo = await widget.photos.pick(source);
+      if (mounted && photo != null) setState(() => _picked = photo);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open the photo. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _picking) return;
     FocusScope.of(context).unfocus();
     final errors = _form.currentState!.validateGranularly();
     if (errors.isNotEmpty) {
@@ -94,28 +142,44 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
       _saving = true;
       _failed = false;
     });
-    final plant = Plant(
-      id: widget.plantId,
-      name: _name.text,
-      room: _room!,
-      species: _selectedSpecies!,
-      wateringIntervalDays: _days!,
-      reminderEnabled: _reminder,
-      createdAt: _original?.createdAt ?? DateTime.now().toUtc(),
-    );
+    final photos = widget.photos;
+    final garden = widget.garden;
+    File? stored;
     try {
+      if (_picked case final selected?) stored = await photos.store(selected);
+      if (!mounted) {
+        if (stored != null) await photos.discard(stored);
+        return;
+      }
+      final plant = Plant(
+        id: widget.plantId,
+        name: _name.text,
+        room: _room!,
+        species: _selectedSpecies!,
+        wateringIntervalDays: _days!,
+        reminderEnabled: _reminder,
+        createdAt: _original?.createdAt ?? DateTime.now().toUtc(),
+        photoPath: stored?.path,
+      );
       if (widget.plantId == null) {
         await widget.garden.insert(plant);
       } else {
         await widget.garden.updateDetails(plant);
       }
     } catch (_) {
+      if (stored != null) await photos.discard(stored);
       if (!mounted) return;
       setState(() {
         _saving = false;
         _failed = true;
       });
       return;
+    }
+    final old = _original?.photoPath;
+    if (stored != null &&
+        old != null &&
+        !garden.plants.any((p) => p.photoPath == old)) {
+      await photos.discard(File(old));
     }
     if (mounted) Navigator.of(context).pop();
   }
@@ -192,7 +256,8 @@ class _PlantFormScreenState extends State<PlantFormScreen> {
         spacing: AppTheme.inset,
         children: [
           UploadPhotoContainer(
-            image: switch (_original?.photoPath) {
+            onPickPhoto: _picking || _saving ? null : _pickPhoto,
+            image: switch (_picked?.path ?? _original?.photoPath) {
               final String path when path.isNotEmpty => FileImage(File(path)),
               _ => null,
             },

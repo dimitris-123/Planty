@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planty/data/app_database.dart';
 import 'package:planty/data/plant_repository.dart';
@@ -11,9 +12,18 @@ import 'package:planty/main.dart';
 import 'package:planty/models/plant.dart';
 import 'package:planty/models/care_task.dart';
 import 'package:planty/screens/plant_form_screen.dart';
+import 'package:planty/screens/my_garden_screen.dart';
+import 'package:planty/services/photo_service.dart';
 import 'package:planty/widgets/app_fields.dart';
 import 'package:planty/widgets/plant_form_widgets.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _PhotoPicker extends PhotoService {
+  _PhotoPicker(Directory root, this.select) : super(storage: () async => root);
+  final Future<File?> Function(ImageSource) select;
+  @override
+  Future<File?> pick(ImageSource source) => select(source);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +85,101 @@ void main() {
   }
 
   final save = find.text('Save Plant');
+
+  testWidgets(
+    'A picked photo survives cache removal and reopening the garden',
+    (tester) async {
+      final old = File('assets/icons/spa.png').absolute;
+      final cache = old.copySync('${directory.path}/picked.png');
+      final id = await PlantRepository(db).insert(
+        Plant(
+          name: 'Fern',
+          room: 'Study',
+          species: 'Pteris',
+          wateringIntervalDays: 3,
+          reminderEnabled: true,
+          createdAt: DateTime.utc(2025),
+          photoPath: old.path,
+        ),
+      );
+      var cancel = true;
+      final photos = _PhotoPicker(directory, (source) async {
+        if (source == ImageSource.camera) {
+          throw PlatformException(code: 'camera_access_denied');
+        }
+        return cancel ? null : cache;
+      });
+      await start(tester);
+      final garden = tester
+          .widget<MyGardenScreen>(find.byType(MyGardenScreen))
+          .garden;
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  PlantFormScreen(garden: garden, plantId: id, photos: photos),
+            ),
+          );
+      await tester.pumpAndSettle();
+      final upload = find.byType(UploadPhotoContainer);
+      Future<void> pick(String source) async {
+        await tap(tester, upload);
+        await tap(tester, find.text(source));
+      }
+
+      await pick('Camera');
+      expect(find.textContaining('Could not open the photo'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await pick('Gallery');
+      expect(tester.widget<UploadPhotoContainer>(upload).image, FileImage(old));
+      final formContext = tester.element(upload);
+      await tester.runAsync(() => precacheImage(FileImage(cache), formContext));
+      cancel = false;
+      await pick('Gallery');
+      expect(
+        tester.widget<UploadPhotoContainer>(upload).image,
+        FileImage(cache),
+      );
+      // Copy the selected file on the real filesystem outside the widget clock.
+      final savePhoto =
+          tester
+                  .widget<FilledButton>(
+                    find.widgetWithText(FilledButton, 'Save Plant'),
+                  )
+                  .onPressed!
+              as Future<void> Function();
+      await tester.runAsync(savePhoto);
+      final saved = (await PlantRepository(db).getById(id))!.photoPath!;
+      final appContext = tester.element(find.byType(Navigator));
+      await tester.runAsync(
+        () => precacheImage(FileImage(File(saved)), appContext),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PlantFormScreen), findsNothing);
+      expect(saved, isNot(old.path));
+      expect(saved, isNot(cache.path));
+      expect(File(saved).readAsBytesSync(), cache.readAsBytesSync());
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await FileImage(cache).evict();
+        await cache.delete();
+        db = await open();
+      });
+      await start(tester);
+      final image = find.image(FileImage(File(saved)));
+      expect(image, findsOneWidget);
+      await tap(tester, find.text('See all'));
+      expect(image, findsOneWidget);
+      await tap(tester, find.byKey(ValueKey(id)));
+      expect(image, findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await FileImage(File(saved)).evict();
+    },
+  );
 
   testWidgets(
     'Edit keeps the plant identity and watering history across cancellation and restart',

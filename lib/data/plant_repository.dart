@@ -39,6 +39,7 @@ class PlantRepository {
     'name': plant.name,
     'room': plant.room,
     'species': plant.species,
+    if (plant.photoPath != null) 'photo_path': plant.photoPath,
     'watering_interval_days': plant.wateringIntervalDays,
     'reminder_enabled': plant.reminderEnabled ? 1 : 0,
   });
