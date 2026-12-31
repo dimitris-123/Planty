@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:planty/data/app_database.dart';
+import 'package:planty/data/light_repository.dart';
 import 'package:planty/data/garden_state.dart';
 import 'package:planty/data/plant_repository.dart';
 import 'package:planty/data/settings_repository.dart';
@@ -221,7 +222,15 @@ void main() {
         );
         final taskId = await db.insert('care_tasks', completed.toMap());
         final light = reading(plantId);
-        final readingId = await db.insert('light_readings', light.toMap());
+        final lights = LightRepository(db);
+        final otherId = await db.insert('plants', plant(name: 'Ivy').toMap());
+        await lights.saveSample(otherId, [0]);
+        expect(await lights.saveSample(plantId, []), isNull);
+        final readingId = await lights.saveSample(plantId, [
+          0,
+          light.lux,
+          light.lux * 3,
+        ], timestamp: light.timestamp);
         const settings = AppSettings(
           wateringReminders: false,
           weatherAlerts: true,
@@ -233,7 +242,13 @@ void main() {
         db = await open();
 
         expect(await db.getVersion(), 1);
-        final saved = Plant.fromMap((await db.query('plants')).single);
+        final saved = Plant.fromMap(
+          (await db.query(
+            'plants',
+            where: 'id = ?',
+            whereArgs: [plantId],
+          )).single,
+        );
         expect(saved.toMap(), {...values, 'id': plantId});
         expect(
           saved.createdAt,
@@ -243,9 +258,7 @@ void main() {
           (await db.query('care_tasks')).single,
         );
         expect(savedTask.toMap(), {...completed.toMap(), 'id': taskId});
-        final savedLight = LightReading.fromMap(
-          (await db.query('light_readings')).single,
-        );
+        final savedLight = (await LightRepository(db).history(plantId)).single;
         expect(savedLight.toMap(), {...light.toMap(), 'id': readingId});
         expect(
           AppSettings.fromMap((await db.query('settings')).single).toMap(),
