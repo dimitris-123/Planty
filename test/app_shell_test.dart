@@ -320,15 +320,32 @@ void main() {
       );
       await tester.tap(find.byKey(ValueKey(id)));
       await tester.pumpAndSettle();
+      final feedback = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate' ||
+                call.method == 'SystemSound.play') {
+              feedback.add(call.method);
+              if (call.method == 'HapticFeedback.vibrate') {
+                throw PlatformException(code: 'unavailable');
+              }
+            }
+            return null;
+          });
       await tester.tap(find.text('I just watered'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Could not save watering'), findsOneWidget);
       expect(find.text('I just watered'), findsOneWidget);
       expect(await repo.care.list(), isEmpty);
+      expect(feedback, isEmpty);
       await db.execute('DROP TRIGGER reject_water');
+      await tester.tap(find.text('I just watered'));
       await tester.tap(find.text('I just watered'));
       await tester.pumpAndSettle();
       expect(find.text('Watered'), findsOneWidget);
+      expect(feedback, ['HapticFeedback.vibrate', 'SystemSound.play']);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
     },
   );
 
@@ -446,10 +463,20 @@ void main() {
       expect(find.text('Fern'), findsOneWidget);
       final checkbox = find.byType(Checkbox);
       await tester.ensureVisible(checkbox);
+      final feedback = <String>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'HapticFeedback.vibrate' ||
+                call.method == 'SystemSound.play') {
+              feedback.add(call.method);
+            }
+            return null;
+          });
       await tester.tap(checkbox);
       await tester.tap(checkbox);
       await tester.pumpAndSettle();
       expect(tester.widget<Checkbox>(checkbox).value, isTrue);
+      expect(feedback, ['HapticFeedback.vibrate', 'SystemSound.play']);
       expect(
         (await repo.care.list()).where((t) => t.completedAt != null).single.id,
         water,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/garden_state.dart';
 import '../models/plant.dart';
+import '../services/feedback_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_navigation.dart';
 import '../widgets/plant_detail_widgets.dart';
@@ -34,7 +35,9 @@ class _PlantDetailsScreenState extends State<PlantDetailsScreen> {
       _saveFailed = false;
     });
     try {
-      await widget.garden.waterPlant(widget.plantId);
+      if (await widget.garden.waterPlant(widget.plantId)) {
+        await FeedbackService.watered();
+      }
     } catch (_) {
       _saveFailed = true;
     } finally {

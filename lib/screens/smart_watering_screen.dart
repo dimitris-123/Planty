@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/garden_state.dart';
 import '../models/care_task.dart';
+import '../services/feedback_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_fields.dart';
 import '../widgets/care_widgets.dart';
@@ -59,13 +60,14 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
     if (_saving.contains(key)) return;
     setState(() => _saving.add(key));
     try {
-      if (task.id case final id?) {
-        await widget.garden.completeTask(id);
-      } else {
-        await widget.garden.waterPlant(
-          task.plantId,
-          occurrence: task.scheduledAt,
-        );
+      final saved = task.id != null
+          ? await widget.garden.completeTask(task.id!)
+          : await widget.garden.waterPlant(
+              task.plantId,
+              occurrence: task.scheduledAt,
+            );
+      if (saved && task.type == CareTaskType.watering) {
+        await FeedbackService.watered();
       }
     } catch (_) {
       if (mounted) {
@@ -134,6 +136,7 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
               plantName: plants[task.plantId]!.name,
               description: _taskLabel(task.type),
               completed: task.completedAt != null,
+              enableFeedback: task.type != CareTaskType.watering,
               onComplete:
                   _saving.contains((task.plantId, task.id, task.scheduledAt)) ||
                       (task.id == null &&

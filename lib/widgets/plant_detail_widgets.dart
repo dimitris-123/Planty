@@ -234,6 +234,7 @@ class WaterActionButton extends StatelessWidget {
     child: FilledButton.icon(
       onPressed: state == WateringState.pending ? onWater : null,
       style: FilledButton.styleFrom(
+        enableFeedback: false,
         minimumSize: const Size(0, 48),
         backgroundColor: PlantyColors.figLeaf,
         foregroundColor: Colors.white,

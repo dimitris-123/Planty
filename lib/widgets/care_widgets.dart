@@ -203,11 +203,13 @@ class CareTaskRow extends StatelessWidget {
     required this.plantName,
     required this.description,
     required this.completed,
+    this.enableFeedback = true,
     this.onComplete,
   });
   final String plantName;
   final String description;
   final bool completed;
+  final bool enableFeedback;
   final VoidCallback? onComplete;
 
   @override
@@ -215,6 +217,7 @@ class CareTaskRow extends StatelessWidget {
     color: PlantyColors.cardSurface,
     shape: GardenCardTheme.shape,
     child: CheckboxListTile(
+      enableFeedback: enableFeedback,
       value: completed,
       onChanged: completed || onComplete == null ? null : (_) => onComplete!(),
       activeColor: PlantyColors.figLeaf,
