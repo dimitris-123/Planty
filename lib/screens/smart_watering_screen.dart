@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/garden_state.dart';
 import '../models/care_task.dart';
 import '../services/feedback_service.dart';
+import '../services/weather_service.dart';
 import '../theme/app_theme.dart';
+import '../theme/planty_icon.dart';
 import '../widgets/app_fields.dart';
 import '../widgets/care_widgets.dart';
 
@@ -14,9 +16,14 @@ String _taskLabel(CareTaskType type) => switch (type) {
 };
 
 class SmartWateringScreen extends StatefulWidget {
-  const SmartWateringScreen({super.key, required this.garden});
+  const SmartWateringScreen({
+    super.key,
+    required this.garden,
+    required this.active,
+  });
 
   final GardenState garden;
+  final bool active;
 
   @override
   State<SmartWateringScreen> createState() => _SmartWateringScreenState();
@@ -105,9 +112,7 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
             style: GardenCardTheme.text.copyWith(fontSize: 22, height: 28 / 22),
           ),
           const SizedBox(height: 12),
-          const LocationWeatherBar(),
-          const SizedBox(height: 12),
-          const WeatherStats(),
+          if (widget.active) const _WeatherSection(),
           const SizedBox(height: 12),
           WeeklyCalendarCard(
             selectedDay: day,
@@ -161,6 +166,64 @@ class _SmartWateringScreenState extends State<SmartWateringScreen> {
               ),
             ),
           ),
+        ],
+      );
+    },
+  );
+}
+
+class _WeatherSection extends StatefulWidget {
+  const _WeatherSection();
+
+  @override
+  State<_WeatherSection> createState() => _WeatherSectionState();
+}
+
+class _WeatherSectionState extends State<_WeatherSection> {
+  late final _weather = WeatherService.load();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<LocalWeather>(
+    future: _weather,
+    builder: (context, snapshot) {
+      final weather = snapshot.data;
+      final (condition, icon) = switch (weather?.weatherCode) {
+        0 => ('Clear sky', PlantyIcon.sunny),
+        1 || 2 || 3 => ('Cloud cover', PlantyIcon.partlyCloudyDay),
+        45 || 48 => ('Fog', null),
+        71 || 73 || 75 || 77 || 85 || 86 => ('Snow', null),
+        95 || 96 || 99 => ('Thunderstorm', null),
+        final int code when code >= 51 && code <= 82 => (
+          'Precipitation',
+          PlantyIcon.rainy,
+        ),
+        _ => (
+          snapshot.connectionState == ConnectionState.done
+              ? 'Weather unavailable'
+              : 'Loading weather…',
+          null,
+        ),
+      };
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LocationWeatherBar(
+            location:
+                weather?.location ??
+                (snapshot.hasError ? null : 'Weather location'),
+            condition: condition,
+            icon: icon?.build(size: 24, color: PlantyColors.woodBark),
+          ),
+          const SizedBox(height: 12),
+          WeatherStats(
+            temperatureC: weather?.temperatureC,
+            humidityPercent: weather?.humidityPercent,
+          ),
+          if (weather?.temperatureC != null)
+            Text(
+              'Weather data by Open-Meteo',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
         ],
       );
     },

@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:planty/data/app_database.dart';
+import 'package:planty/data/light_repository.dart';
 import 'package:planty/data/plant_repository.dart';
 import 'package:planty/data/settings_repository.dart';
 import 'package:planty/services/session_service.dart';
@@ -30,6 +32,12 @@ Plant plant(String name, {int? id, String room = 'Kitchen'}) => Plant(
   createdAt: DateTime.utc(2020, 12, 21),
 );
 
+class _NoLocationPermission extends GeolocatorPlatform {
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.denied;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -42,6 +50,9 @@ void main() {
   );
 
   setUp(() async {
+    final location = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = _NoLocationPermission();
+    addTearDown(() => GeolocatorPlatform.instance = location);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('dexterous.com/flutter/local_notifications'),
@@ -102,6 +113,7 @@ void main() {
     await tester.pumpAndSettle();
     expectTab(1);
     expect(find.textContaining('Plant Lighting'), findsOneWidget);
+    expect(find.text('Add a plant to measure light.'), findsOneWidget);
     await tester.tap(find.text('Diary'));
     await tester.pumpAndSettle();
     expectTab(2);
@@ -114,6 +126,39 @@ void main() {
       same(garden),
     );
   });
+
+  testWidgets(
+    'Light shows only the selected plant history after reopening SQLite',
+    (tester) async {
+      final plants = PlantRepository(db);
+      final fern = await plants.insert(plant('Fern'));
+      final ivy = await plants.insert(plant('Ivy'));
+      await LightRepository(db).saveSample(fern, [108]);
+      await LightRepository(db).saveSample(ivy, [722]);
+      await tester.runAsync(() async {
+        await db.close();
+        db = await open();
+      });
+      await start(tester);
+      await tester.tap(find.text('Light'));
+      await tester.pumpAndSettle();
+      for (final (name, value, other) in [
+        ('Fern', '108 lx', '722 lx'),
+        ('Ivy', '722 lx', '108 lx'),
+      ]) {
+        await tester.tap(find.byType(DropdownButton<int>));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(name).last);
+        await tester.pumpAndSettle();
+        expect(find.text('Light sensor unavailable'), findsOneWidget);
+        expect(find.text(value), findsOneWidget);
+        expect(find.text(other), findsNothing);
+      }
+      expect(await LightRepository(db).history(fern), hasLength(1));
+      expect(await LightRepository(db).history(ivy), hasLength(1));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets(
     'My Plants combines the name search, room filters and name order',
@@ -435,6 +480,8 @@ void main() {
       await start(tester, width: 320);
       await tester.tap(find.text('Diary'));
       await tester.pumpAndSettle();
+      expect(find.text('Weather unavailable'), findsOneWidget);
+      expect(find.text('Athens, Greece (default)'), findsOneWidget);
       expect(find.text('Fern'), findsOneWidget);
       expect(find.text('Ivy'), findsNothing);
       await tester.tap(find.text('${other.day}'));

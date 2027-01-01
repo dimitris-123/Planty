@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../data/garden_state.dart';
+import '../data/light_repository.dart';
 import '../data/plant_repository.dart';
 import '../services/notification_service.dart';
 import '../services/session_service.dart';
@@ -12,6 +13,7 @@ import 'all_plants_screen.dart';
 import 'my_garden_screen.dart';
 import 'plant_details_screen.dart';
 import 'plant_form_screen.dart';
+import 'plant_light_screen.dart';
 import 'settings_screen.dart';
 import 'smart_watering_screen.dart';
 
@@ -158,10 +160,22 @@ class _AppShellState extends State<AppShell> {
                 ),
               ),
             ),
-            const _Placeholder('Plant Lighting'),
             _gardenTab(
               snapshot,
-              (garden) => SmartWateringScreen(garden: garden),
+              (garden) => PlantLightScreen(
+                garden: garden,
+                repository: LightRepository(widget.database),
+                active:
+                    _selectedIndex == 1 &&
+                    (ModalRoute.isCurrentOf(context) ?? true),
+              ),
+            ),
+            _gardenTab(
+              snapshot,
+              (garden) => SmartWateringScreen(
+                garden: garden,
+                active: _selectedIndex == 2,
+              ),
             ),
           ],
         ),
@@ -170,21 +184,6 @@ class _AppShellState extends State<AppShell> {
     bottomNavigationBar: PlantyBottomNavigationBar(
       selectedIndex: _selectedIndex,
       onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-    ),
-  );
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Text(
-      '$title is not available yet.',
-      textAlign: TextAlign.center,
-      style: GardenCardTheme.text.copyWith(fontSize: 16, height: 24 / 16),
     ),
   );
 }
